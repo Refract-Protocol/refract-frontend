@@ -1,5 +1,10 @@
 import type { ClientMessage, Cursors } from "../topics";
-import type { ConnectContext, RealtimeTransport, TransportCallbacks } from "./types";
+import type {
+  ConnectContext,
+  RealtimeTransport,
+  TransportCallbacks,
+  TransportCloseEvent,
+} from "./types";
 
 type WebSocketCtor = new (url: string) => WebSocket;
 
@@ -7,6 +12,13 @@ export interface WebSocketTransportOptions {
   url: string;
   /** Injectable for tests and the chaos harness. Defaults to the global WebSocket. */
   WebSocketImpl?: WebSocketCtor;
+  /**
+   * Base reconnect delay (ms). WebSocket reconnect policy is managed by the
+   * client's backoff config (`BackoffConfig.baseDelayMs`), not this transport.
+   * Declaring the option here aligns the interface with the transport contract;
+   * the client reads it from `TransportFactory.reconnectDelay`.
+   */
+  reconnectDelay?: number;
 }
 
 export class WebSocketTransport implements RealtimeTransport {
@@ -68,7 +80,7 @@ export class WebSocketTransport implements RealtimeTransport {
     this.send({ type: "unsubscribe", topics });
   }
 
-  private finish(info: { code: number; reason: string }): void {
+  private finish(info: TransportCloseEvent): void {
     const callbacks = this.callbacks;
     this.socket = null;
     this.callbacks = null;

@@ -11,6 +11,88 @@ Audit result: 41 client files, 6 top-level page boundaries, 0 client files witho
 | `/provide` | Intentional: wallet-connected deposit/withdraw flow and pool hooks. |
 | `/dashboard` | Intentional: wallet-dependent portfolio data. |
 
+## Realtime UI boundaries
+
+Pages that render live data should keep the realtime-dependent part of the tree inside
+[`src/components/realtime/RealtimeBoundary.ts`](../src/components/realtime/RealtimeBoundary.ts). Wrap the
+smallest subtree that consumes a realtime topic (for example the oracle quote panel on `/`) rather than the
+whole page, so a decode or subscription failure for that topic degrades only that live region and the rest of
+the page — including REST-rendered content — stays usable.
+
+The boundary is a client component with these props:
+
+- `topic`: the realtime topic whose failures should trigger the fallback.
+- `route`: the page route recorded in diagnostics (topic, route, transport and error type only; no payloads or
+  wallet addresses).
+- `fallback(retry)`: the UI shown while the topic is degraded. It receives a `retry` callback that clears that
+  topic's degraded state and calls `onRetry` when supplied (use it to refresh a REST snapshot).
+- `children`: the live subtree.
+- `onRetry` (optional): a side effect to run after `retry`.
+
+```tsx
+import { RealtimeBoundary } from "@/components/realtime/RealtimeBoundary";
+
+export function LiveOracleSection() {
+  return (
+    <RealtimeBoundary
+      topic="oracle_update"
+      route="/"
+      fallback={(retry) => (
+        <button type="button" onClick={retry}>
+          Show cached oracle data
+        </button>
+      )}
+    >
+      <p>Live oracle status</p>
+    </RealtimeBoundary>
+  );
+}
+```
+
+Use one boundary per live topic/region, and keep the fallback independent of the realtime data it replaces. This
+component stays a client boundary: adding it does not make the rest of the file server-renderable.
+
 No low-risk narrowing was applied: every page sources its data from client-only hooks (wallet, TanStack Query), so
 extracting static sections would be cosmetic and is out of scope. Re-run the audit when adding components; a client
 file reported as `candidate-for-server` should drop its directive.
+
+## What the audit script checks
+
+`scripts/audit-client-boundaries.ts` scans every `.tsx` file under `src/app` and `src/components` for a
+`"use client"` directive, then counts interactivity signals — hook calls (`useX(...)`), event-handler
+assignments (`onX={…}`), and direct browser-API access (`window`, `document`, `localStorage`,
+`sessionStorage`, `navigator`). A client file with **zero** such signals is flagged as
+`candidate-for-server`; a heavily interactive file is recorded as `interactive`. The script always
+exits 0 and writes a Markdown report; it is visibility, not a gate.
+
+## RealtimeBoundary
+
+Every component that consumes a realtime topic must be wrapped in
+`src/components/realtime/RealtimeBoundary.ts`. `RealtimeBoundary` is a React error boundary that:
+
+- Subscribes to `realtimeClient.onError(topic)` and calls `realtimeClient.markDegraded(topic)` on
+  transport errors, so the client's health store reflects per-topic failures.
+- Renders the caller-supplied `fallback` render-prop while `failed` is true, keeping the rest of the
+  page intact.
+- Exposes a `retry` callback that calls `realtimeClient.retry(topic)` and resets the failed state,
+  giving users a path back to live data without a full page reload.
+
+Because `RealtimeBoundary` calls browser APIs and subscribes to `realtimeClient` in
+`componentDidMount`, it carries `"use client"` and will appear in the audit report as an interactive
+client file. That is expected and correct — the boundary is intentionally a client component.
+
+### Usage pattern
+
+```tsx
+<RealtimeBoundary
+  topic="oracle_update"
+  route="/cover"
+  fallback={(retry) => <ErrorFallback onRetry={retry} />}
+>
+  <OracleReadings />
+</RealtimeBoundary>
+```
+
+New contributors adding a realtime consumer should wrap it in `RealtimeBoundary` before wiring up
+the topic subscription. Omitting the boundary means transport errors will propagate as unhandled
+React exceptions and the client's health store will not reflect the failure.
