@@ -1,51 +1,71 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePolling } from "./usePolling";
 import { useDocumentVisibility } from "./useDocumentVisibility";
-import { fetchOracleStatus, type OracleStatus } from "../lib/api/oracle";
 
-const ORACLE_STATUS_POLL_INTERVAL_MS = 30_000;
-
-export interface UseOracleStatusResult {
-  status: OracleStatus | null;
-  isLoading: boolean;
-  error: Error | null;
-  refresh: () => Promise<void>;
+export interface OracleStatus {
+  status: "ok" | "degraded" | "down" | "unknown";
+  latencyMs: number | null;
+  lastCheckedAt: number | null;
 }
 
-/**
- * Polls the oracle status endpoint on a fixed interval, but pauses while the
- * document is hidden so we don't waste requests when the user isn't looking.
- * Polling resumes immediately when the tab becomes visible again.
- */
-export function useOracleStatus(): UseOracleStatusResult {
-  const [status, setStatus] = useState<OracleStatus | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<Error | null>(null);
-  const isMountedRef = useRef(true);
+const POLL_INTERVAL_MS = 30_000;
+
+const INITIAL_STATUS: OracleStatus = {
+  status: "unknown",
+  latencyMs: null,
+  lastCheckedAt: null,
+};
+
+async function fetchOracleStatus(signal: AbortSignal): Promise<OracleStatus> {
+  const startedAt = Date.now();
+  const res = await fetch("/api/oracle/status", { signal });
+  const latencyMs = Date.now() - startedAt;
+
+  if (!res.ok) {
+    return { status: "down", latencyMs, lastCheckedAt: Date.now() };
+  }
+
+  const data = (await res.json()) as { status?: OracleStatus["status"] };
+  return {
+    status: data.status ?? "unknown",
+    latencyMs,
+    lastCheckedAt: Date.now(),
+  };
+}
+
+export function useOracleStatus(): OracleStatus {
+  const [status, setStatus] = useState<OracleStatus>(INITIAL_STATUS);
   const visible = useDocumentVisibility();
+  const controllerRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
+  const poll = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
 
-  const load = useCallback(async () => {
     try {
-      const next = await fetchOracleStatus();
-      if (!isMountedRef.current) return;
-      setStatus(next);
-      setError(null);
+      const next = await fetchOracleStatus(controller.signal);
+      if (!controller.signal.aborted) setStatus(next);
     } catch (err) {
-      if (!isMountedRef.current) return;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      if (isMountedRef.current) setIsLoading(false);
+      if ((err as Error).name === "AbortError") return;
+      setStatus({ status: "down", latencyMs: null, lastCheckedAt: Date.now() });
     }
   }, []);
 
-  usePolling(load, ORACLE_STATUS_POLL_INTERVAL_MS, { enabled: visible });
+  useEffect(() => {
+    if (!visible) {
+      controllerRef.current?.abort();
+      return;
+    }
 
-  return { status, isLoading, error, refresh: load };
+    // Resume immediately on visibility change, then poll on an interval.
+    void poll();
+    const id = window.setInterval(() => void poll(), POLL_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(id);
+      controllerRef.current?.abort();
+    };
+  }, [visible, poll]);
+
+  return status;
 }
