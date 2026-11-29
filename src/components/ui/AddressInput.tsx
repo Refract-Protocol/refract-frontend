@@ -4,10 +4,18 @@ import { useEffect, useState } from "react";
 import { Input } from "./Input";
 import { Button } from "./Button";
 import { isFederationAddress, isStellarPublicKey, resolveFederationAddress } from "@/lib/stellar/federation";
+import { isValidStellarAddress } from "@/lib/stellar";
 import { truncateAddress } from "@/lib/wallet/WalletProvider";
 
+/**
+ * Either a visible `label` or `aria-label` must be supplied. `label` defaults
+ * to `"Stellar address"` so most call sites need not set it explicitly.
+ */
 interface AddressInputProps {
+  /** Visible label rendered above the input. Defaults to "Stellar address". */
   label?: string;
+  /** Screen-reader-only label; use instead of `label` when no visible label is desired. */
+  "aria-label"?: string;
   placeholder?: string;
   /** Called with the accepted `G...` public key, or `null` when the input no longer holds an accepted address. */
   onChange: (address: string | null) => void;
@@ -25,10 +33,11 @@ type Resolution =
  * (`name*domain.com`). Federation inputs are resolved and shown for explicit
  * confirmation before being passed to `onChange`.
  */
-export function AddressInput({ label = "Stellar address", placeholder = "G… or name*domain.com", onChange }: AddressInputProps) {
+export function AddressInput({ label = "Stellar address", placeholder = "G… or name*domain.com", onChange, "aria-label": ariaLabel }: AddressInputProps) {
   const [value, setValue] = useState("");
   const [resolution, setResolution] = useState<Resolution>({ status: "empty" });
   const [confirmed, setConfirmed] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     const input = value.trim();
@@ -58,21 +67,31 @@ export function AddressInput({ label = "Stellar address", placeholder = "G… or
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when the typed value changes
   }, [value]);
 
-  const isFederation = isFederationAddress(value.trim());
+  const trimmed = value.trim();
+  const isFederation = isFederationAddress(trimmed);
+  const looksLikePublicKey = isStellarPublicKey(trimmed);
+  const checksumValid = looksLikePublicKey && isValidStellarAddress(trimmed);
+
   const error =
     resolution.status === "invalid"
-      ? "Enter a G… public key or a federation address like name*domain.com"
+      ? looksLikePublicKey
+        ? "Not a valid Stellar address (checksum mismatch)"
+        : "Enter a G… public key or a federation address like name*domain.com"
       : resolution.status === "failed"
         ? "Couldn't resolve this federation address"
-        : undefined;
+        : touched && looksLikePublicKey && !checksumValid
+          ? "Not a valid Stellar address (checksum mismatch)"
+          : undefined;
 
   return (
     <div className="w-full">
       <Input
         label={label}
+        aria-label={ariaLabel}
         placeholder={placeholder}
         value={value}
         onChange={(e) => setValue(e.target.value)}
+        onBlur={() => setTouched(true)}
         error={error}
         hint={resolution.status === "resolving" ? "Resolving federation address…" : undefined}
         autoComplete="off"

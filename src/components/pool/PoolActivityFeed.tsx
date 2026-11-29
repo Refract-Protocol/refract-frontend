@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { Card, RelativeDate } from "@/components/ui";
 import { usePoolActivity } from "@/hooks/usePoolActivity";
+import { formatAmount } from "@/lib/format";
 import type { RealtimeStatus } from "@/lib/realtime/client";
 
 const KIND_LABEL = {
@@ -17,7 +18,9 @@ const STATUS_COPY: Partial<Record<RealtimeStatus, string>> = {
   offline: "Offline — activity may be out of date",
 };
 
-function PoolActivityFeedComponent() {
+const POOL_SHARE_DECIMALS = 7;
+
+export function PoolActivityFeed() {
   const { feed, presence, status } = usePoolActivity();
   const notice = STATUS_COPY[status];
 

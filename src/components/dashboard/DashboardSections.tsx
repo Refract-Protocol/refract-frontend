@@ -41,8 +41,8 @@ interface DashboardSectionProps {
 }
 
 /**
- * A single dashboard section. Memoized so that when one stat updates (and only
- * its `content` node changes), unrelated sections skip re-rendering.
+ * A single dashboard section. Memoized so that a change to one section's
+ * content (e.g. a single stat update) does not re-render its siblings.
  */
 const DashboardSection = memo(function DashboardSection({
   id,
@@ -140,9 +140,8 @@ const DashboardSection = memo(function DashboardSection({
  * reordered by native HTML5 drag-and-drop on its handle, or with the
  * keyboard-operable "move up"/"move down" buttons, and (except Summary) hidden.
  *
- * Each section is rendered through a memoized `DashboardSection`, so a stat
- * update that only changes one section's `content` node does not re-render the
- * unrelated sections.
+ * Each section is rendered through a memoized child that receives only its own
+ * fields, so updating one stat does not re-render the sibling sections.
  */
 export function DashboardSections({ layout, sections, onMove, onToggleHidden }: DashboardSectionsProps) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -172,10 +171,17 @@ export function DashboardSections({ layout, sections, onMove, onToggleHidden }: 
           content={sections[item.id]}
           dragIndex={dragIndex}
           overIndex={overIndex}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragOver={handleDragOver}
-          onDrop={handleDrop}
+          onDragStart={setDragIndex}
+          onDragEnd={() => {
+            setDragIndex(null);
+            setOverIndex(null);
+          }}
+          onDragOver={setOverIndex}
+          onDrop={(dropIndex) => {
+            if (dragIndex !== null) onMove(dragIndex, dropIndex);
+            setDragIndex(null);
+            setOverIndex(null);
+          }}
           onMove={onMove}
           onToggleHidden={onToggleHidden}
         />
