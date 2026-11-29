@@ -1,3 +1,19 @@
+import { env } from "@/lib/env";
+import { getDataSource } from "@/lib/api/dataSource";
+/**
+ * Thin fetch wrapper for the Refract backend (see refract-backend/src/routes/*.ts
+ * for the source of truth on these shapes). Defaults to a local dev server;
+ * override with NEXT_PUBLIC_API_URL in production.
+ *
+ * The backend is not always running in this environment, so every call site
+ * that uses this client is expected to catch `ApiUnreachableError` and fall
+ * back to a clearly-labeled fixture — see src/lib/fixtures/.
+ */
+export const API_BASE_URL = env.NEXT_PUBLIC_API_URL;
+
+/** Active data source mode, resolved via the shared helper in dataSource.ts. */
+export const DATA_SOURCE = getDataSource();
+
 export class ApiError extends Error {
   status?: number;
   code?: string;
