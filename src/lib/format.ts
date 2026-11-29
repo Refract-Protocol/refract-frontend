@@ -72,6 +72,23 @@ function resolveLocale(): string {
   }
 }
 
+/**
+ * Format an asset amount for display.
+ *
+ * @param value The amount to render.
+ * @param decimals Asset precision. When omitted, the amount is rendered with a
+ *   fixed 7 decimal places (the historical behaviour, kept so existing
+ *   snapshots do not change). When passed explicitly, the amount is rendered
+ *   with up to `decimals` places and trailing zeros are trimmed.
+ */
+export function formatAmount(value: number, decimals?: number): string {
+  if (decimals === undefined) {
+    return value.toFixed(USDC_DECIMALS);
+  }
+  const fixed = value.toFixed(decimals);
+  return fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed;
+}
+
 export function formatUsd(value: number, opts: Intl.NumberFormatOptions = {}): string {
   return value.toLocaleString(resolveLocale(), {
     style: "currency",
@@ -137,6 +154,26 @@ export function decimalPlaces(input: string | null | undefined): number | null {
 }
 
 /**
+ * Truncate a user-entered amount string to at most `maxDecimals` fractional
+ * digits, so values beyond the asset's precision (e.g. stroops for Stellar)
+ * are clamped at the point of entry rather than silently truncated later.
+ *
+ * Non-numeric input is returned unchanged so the caller can still surface a
+ * validation error; a trailing decimal point ("1.") is preserved.
+ */
+export function truncateDecimals(
+  input: string,
+  maxDecimals: number = USDC_DECIMALS
+): string {
+  if (maxDecimals < 0) return input;
+  const dot = input.indexOf(".");
+  if (dot === -1) return input;
+  const fraction = input.slice(dot + 1);
+  if (fraction.length <= maxDecimals) return input;
+  return input.slice(0, dot + 1 + maxDecimals);
+}
+
+/**
  * Classify a user-entered amount for a form field.
  *
  * Returns a discriminated result so callers can derive the inline error, the
@@ -196,6 +233,35 @@ export function validateAmount(
   return { status: "valid", value };
 }
 
+/**
+ * Format a Stellar base-unit amount (stroops) as a human-readable string.
+ *
+ * Converts from base units using `decimals` and renders the result with
+ * exactly `decimals` fractional digits, so the precision matches the asset's
+ * declared scale rather than always showing 7 decimal places.
+ *
+ * @param stroops  On-chain base-unit value (string, number, or bigint).
+ * @param decimals Asset precision; defaults to 7 (USDC / XLM stroops).
+ *                 Pass the asset's `AssetInfo.decimals` where it is already
+ *                 available; do not add new asset lookups for this alone.
+ *
+ * @example
+ * formatStellarAmount("10000000")           // "1.0000000"  (USDC, 7 dp)
+ * formatStellarAmount("100", 2)             // "1.00"       (2-decimal asset)
+ * formatStellarAmount("1000000000000000000", 18) // "1.000000000000000000"
+ */
+export function formatStellarAmount(
+  stroops: string | number | bigint,
+  decimals: number = USDC_DECIMALS
+): string {
+  const human = fromStroops(stroops, decimals);
+  return human.toLocaleString(resolveLocale(), {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    useGrouping: false,
+  });
+}
+
 /** "Oct 5, 2026" — the short date used for expiry and unlock displays. */
 export function formatShortDate(timestampMs: number): string {
   return new Date(timestampMs).toLocaleDateString("en-US", {
@@ -232,6 +298,6 @@ export function formatDuration(ms: number): string {
 export function formatRelativeFromNow(timestampMs: number): string {
   const diff = timestampMs - Date.now();
   if (diff <= 0) return formatRelativeTime(timestampMs);
-  const duration = formatDuration(diff).split(",")[0];
-  return duration === "less than a minute" ? "in less than a minute" : `in ${duration}`;
+  const duration = formatDuration(diff);
+  return duration ? `in ${duration}` : "in less than a minute";
 }
