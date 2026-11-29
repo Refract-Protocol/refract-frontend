@@ -74,20 +74,24 @@ export function useStoreSelector<T, U>(
 }
 
 /**
- * `setState` on stores created by `createAppStore` performs a **shallow
- * merge**, not a replace.
+ * Selects a single field from a store.
  *
- * Calling `setState({ count: 0 })` only overwrites `count`; every other field
- * keeps its current value. To clear a field, set it explicitly (e.g.
- * `setState({ count: 0, error: undefined })`). This matches Zustand's default
- * `set` behaviour and is what `notificationStore` relies on when it updates a
- * single slice of state.
+ * This is the preferred way to read store state in components: it subscribes
+ * only to the selected field, so a change to any other field does not
+ * invalidate the component. Unlike `useStoreSelector`, it does not wrap the
+ * selector in `useShallow`, which keeps the subscription as narrow as possible
+ * for primitive values.
  *
- * @example
  * ```ts
- * // state: { count: 5, error: 'boom' }
- * store.setState({ count: 0 });
- * // state: { count: 0, error: 'boom' } — `error` is preserved.
+ * const totalValue = useStoreField(protocolStatsStore, (s) => s.totalValue);
  * ```
+ *
+ * @param store - The Zustand store to read from.
+ * @param selector - A selector that returns a single field.
  */
-export type SetStateMergeSemantics = never;
+export function useStoreField<T, U>(
+  store: UseBoundStore<StoreApi<T>>,
+  selector: (state: T) => U,
+): U {
+  return store(selector);
+}

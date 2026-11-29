@@ -8,8 +8,14 @@ import type {
 
 export interface SseTransportOptions {
   url: string;
-  /** Injectable for tests and the chaos harness. Defaults to the global EventSource. */
-  EventSourceImpl?: typeof EventSource;
+  EventSourceImpl?: EventSourceCtor;
+  /**
+   * Base reconnect delay (ms). SSE reconnect policy is managed by the client's
+   * backoff config (`BackoffConfig.baseDelayMs`), not this transport.
+   * Declaring the option here aligns the interface with the transport contract;
+   * the client reads it from `TransportFactory.reconnectDelay`.
+   */
+  reconnectDelay?: number;
 }
 
 export class SseTransport implements RealtimeTransport {

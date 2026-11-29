@@ -10,8 +10,19 @@ export interface LongPollTransportOptions {
   url: string;
   /** Injectable for tests and the chaos harness. Defaults to the global fetch. */
   fetchImpl?: typeof fetch;
-  /** Delay between polls in ms. */
-  intervalMs?: number;
+  /** Hold timeout assumed until the server advertises one. */
+  defaultTimeoutMs?: number;
+  /** Extra time allowed past the server hold timeout before the client aborts. */
+  timeoutGraceMs?: number;
+  /** Alias for `backoffBaseMs`. Delay (ms) before the first retry. */
+  reconnectDelay?: number;
+  backoffBaseMs?: number;
+  backoffMaxMs?: number;
+  /** Consecutive failures tolerated before reporting the transport closed. */
+  maxConsecutiveFailures?: number;
+  /** Hard cap on in-flight requests for this connection. */
+  maxConcurrentRequests?: number;
+  visibility?: VisibilitySource | null;
 }
 
 export class LongPollTransport implements RealtimeTransport {
@@ -20,7 +31,20 @@ export class LongPollTransport implements RealtimeTransport {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
 
-  constructor(private readonly opts: LongPollTransportOptions) {}
+  constructor(options: LongPollTransportOptions) {
+    this.o = {
+      url: options.url,
+      fetchImpl: options.fetchImpl ?? ((...args) => fetch(...args)),
+      defaultTimeoutMs: options.defaultTimeoutMs ?? 25_000,
+      timeoutGraceMs: options.timeoutGraceMs ?? 5_000,
+      backoffBaseMs: options.backoffBaseMs ?? options.reconnectDelay ?? 1_000,
+      backoffMaxMs: options.backoffMaxMs ?? 30_000,
+      maxConsecutiveFailures: options.maxConsecutiveFailures ?? 5,
+      maxConcurrentRequests: options.maxConcurrentRequests ?? 1,
+      visibility: options.visibility === undefined ? documentVisibility() : options.visibility,
+    };
+    this.serverTimeoutMs = this.o.defaultTimeoutMs;
+  }
 
   connect(_ctx: ConnectContext, callbacks: TransportCallbacks): void {
     this.callbacks = callbacks;
