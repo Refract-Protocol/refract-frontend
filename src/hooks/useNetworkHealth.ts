@@ -15,6 +15,8 @@ const TIMEOUT_MS = 8_000;
 export interface NetworkHealthState {
   health: NetworkHealth;
   ledgerAgeSec: number | undefined;
+  /** True when the most recent health fetch rejected (network unreachable). */
+  unreachable: boolean;
 }
 
 async function sampleNetwork(signal: AbortSignal): Promise<HealthSample> {
@@ -43,6 +45,7 @@ export function useNetworkHealth(): NetworkHealthState {
   const [state, setState] = useState<NetworkHealthState>({
     health: "unknown",
     ledgerAgeSec: undefined,
+    unreachable: false,
   });
 
   useEffect(() => {
@@ -69,7 +72,7 @@ export function useNetworkHealth(): NetworkHealthState {
       setState((prev) => {
         const next = nextHealth(prev.health, classified, streak);
         streak = next.streak;
-        return { health: next.health, ledgerAgeSec: sample.ledgerAgeSec };
+        return { health: next.health, ledgerAgeSec: sample.ledgerAgeSec, unreachable };
       });
       timer = setTimeout(run, POLL_MS);
     };
