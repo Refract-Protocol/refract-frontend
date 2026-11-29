@@ -14,7 +14,7 @@
  *
  * @returns {void}
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -101,6 +101,22 @@ function parseTailwindTokens(config) {
 function referencedVar(value) {
   const match = value.match(/var\((--pm-[\w-]+)/);
   return match ? match[1] : null;
+}
+
+/**
+ * Fail with an actionable message when a required input file is missing, so a
+ * fresh clone does not surface a confusing ENOENT.
+ *
+ * @param {string} path
+ * @param {string} hint
+ * @returns {void}
+ */
+function requireFile(path, hint) {
+  if (!existsSync(path)) {
+    console.error(`tokens:check cannot find required input: ${path}`);
+    console.error(hint);
+    process.exit(1);
+  }
 }
 
 function main() {
