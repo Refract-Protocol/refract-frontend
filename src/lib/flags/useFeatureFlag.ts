@@ -34,16 +34,17 @@ async function loadFlags(): Promise<Record<string, boolean>> {
  * safe (off) default if the source is unreachable, and a local override for
  * development via NEXT_PUBLIC_FLAGS_OVERRIDE.
  *
- * Unknown flag names follow the shared contract in `flagsConfig.ts`: throw in
- * development, return `false` in production.
+ * Always returns a `boolean`: flags not declared in `public/flags.json`
+ * resolve to `DEFAULT_FLAG_VALUE` (`false`), and the value is stable across
+ * renders (no `undefined` flicker on first paint).
  */
 export function useFeatureFlag(key: string): boolean {
-  const [enabled, setEnabled] = useState(() => resolveFlag(cache?.flags, key));
+  const [enabled, setEnabled] = useState(() => resolveFlag(key, cache?.flags ?? DEFAULT_FLAGS));
 
   useEffect(() => {
     let cancelled = false;
     loadFlags().then((flags) => {
-      if (!cancelled) setEnabled(resolveFlag(flags, key));
+      if (!cancelled) setEnabled(resolveFlag(key, flags));
     });
     return () => {
       cancelled = true;

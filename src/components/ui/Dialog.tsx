@@ -66,7 +66,15 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
     const first = panel?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel)?.focus();
     return () => {
-      previouslyFocused.current?.focus?.();
+      // Defer the restore to the next animation frame so the browser has
+      // finished removing the portal from the DOM before we move focus.
+      // Without this, some browsers (notably Safari) move focus to <body>
+      // after the unmount and silently ignore the synchronous .focus() call
+      // that follows, leaving keyboard users at the top of the page (issue #547).
+      const target = previouslyFocused.current;
+      requestAnimationFrame(() => {
+        target?.focus?.();
+      });
     };
   }, [open]);
 
@@ -141,9 +149,19 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
         )}
       >
         <div className="border-b border-pm-border px-5 py-4">
-          <h2 id={titleId} className="text-[15px] font-semibold text-pm-text">
-            {title}
-          </h2>
+          <div className="flex items-center justify-between gap-4">
+            <h2 id={titleId} className="text-[15px] font-semibold text-pm-text">
+              {title}
+            </h2>
+            <button
+              type="button"
+              aria-label="Close dialog"
+              onClick={() => onOpenChange(false)}
+              className="shrink-0 rounded p-1 text-pm-text/50 transition-colors hover:text-pm-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
           {description && (
             <p id={descriptionId} className="mt-1 text-[13px] text-pm-text/60">
               {description}

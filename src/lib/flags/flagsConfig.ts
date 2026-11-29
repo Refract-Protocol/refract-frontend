@@ -1,29 +1,28 @@
-// Feature flag configuration.
-//
-// Unknown-key contract: looking up a flag name that is not defined here
-// throws in development (so typos surface immediately) and returns `false`
-// in production (so a bad flag name never breaks the app).
-// `useFeatureFlag` follows the same contract.
+import flagsJson from '../../../public/flags.json';
 
-export type FlagName =
-  | "newDashboard"
-  | "betaEditor"
-  | "experimentalSearch";
+/**
+ * Value returned for any flag that is not declared in `public/flags.json`.
+ *
+ * Unknown flags resolve to `false` so callers always receive a boolean and
+ * `if (useFeatureFlag('x'))` behaves predictably instead of silently taking
+ * the false branch on `undefined`.
+ */
+export const DEFAULT_FLAG_VALUE = false;
 
-export const flagsConfig: Record<FlagName, boolean> = {
-  newDashboard: false,
-  betaEditor: false,
-  experimentalSearch: false,
-};
+type FlagsConfig = typeof flagsJson;
 
-const isDev = process.env.NODE_ENV !== "production";
-
-export function isFlagEnabled(name: string): boolean {
-  if (!Object.prototype.hasOwnProperty.call(flagsConfig, name)) {
-    if (isDev) {
-      throw new Error(`Unknown feature flag: "${name}"`);
-    }
-    return false;
-  }
-  return flagsConfig[name as FlagName];
+/**
+ * Resolve a feature flag to a boolean.
+ *
+ * Declared flags in `public/flags.json` are read from the `flags` map; any
+ * key that is not declared (or whose value is not a boolean) resolves to
+ * {@link DEFAULT_FLAG_VALUE} (`false`). This function never returns
+ * `undefined`, so the result is safe to use directly in conditionals.
+ */
+export function resolveFlag(name: string): boolean {
+  const flags = (flagsJson as FlagsConfig).flags as Record<string, unknown>;
+  const value = flags?.[name];
+  return typeof value === 'boolean' ? value : DEFAULT_FLAG_VALUE;
 }
+
+export default flagsJson;
