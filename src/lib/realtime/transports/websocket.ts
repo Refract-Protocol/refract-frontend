@@ -1,5 +1,10 @@
 import type { ClientMessage, Cursors } from "../topics";
-import type { ConnectContext, RealtimeTransport, TransportCallbacks } from "./types";
+import type {
+  ConnectContext,
+  RealtimeTransport,
+  TransportCallbacks,
+  TransportCloseEvent,
+} from "./types";
 
 type WebSocketCtor = new (url: string) => WebSocket;
 
@@ -7,14 +12,31 @@ export interface WebSocketTransportOptions {
   url: string;
   /** Injectable for tests and the chaos harness. Defaults to the global WebSocket. */
   WebSocketImpl?: WebSocketCtor;
+  /**
+   * Base reconnect delay (ms). WebSocket reconnect policy is managed by the
+   * client's backoff config (`BackoffConfig.baseDelayMs`), not this transport.
+   * Declaring the option here aligns the interface with the transport contract;
+   * the client reads it from `TransportFactory.reconnectDelay`.
+   */
+  reconnectDelay?: number;
 }
 
-export class WebSocketTransport implements RealtimeTransport {
-  readonly kind = "websocket" as const;
-  private socket: WebSocket | null = null;
-  private callbacks: TransportCallbacks | null = null;
+/** Close codes that indicate a transient failure worth retrying. */
+const RETRYABLE_CLOSE_CODES = new Set([1006, 1011, 1012, 1013]);
 
-  constructor(private readonly opts: WebSocketTransportOptions) {}
+/** Error raised when the socket closes with a code we should not retry. */
+export class WebSocketTerminalCloseError extends Error {
+  constructor(public readonly code: number, reason: string) {
+    super(`WebSocket closed with non-retryable code ${code}${reason ? `: ${reason}` : ""}`);
+    this.name = "WebSocketTerminalCloseError";
+  }
+}
+
+export class WebSocketTransport {
+  private socket: WebSocket | null = null;
+  private closedByClient = false;
+
+  constructor(private readonly options: WebSocketTransportOptions) {}
 
   connect(_ctx: ConnectContext, callbacks: TransportCallbacks): void {
     this.callbacks = callbacks;
@@ -23,7 +45,9 @@ export class WebSocketTransport implements RealtimeTransport {
     try {
       socket = new Impl(this.opts.url);
     } catch (err) {
-      queueMicrotask(() => this.finish({ code: 1006, reason: `connect failed: ${String(err)}` }));
+      queueMicrotask(() =>
+        this.finish({ code: 1006, reason: `connect failed: ${String(err)}`, source: "websocket" })
+      );
       return;
     }
     this.socket = socket;
@@ -36,7 +60,11 @@ export class WebSocketTransport implements RealtimeTransport {
     });
     socket.addEventListener("close", (event) => {
       if (this.socket !== socket) return;
-      this.finish({ code: event.code, reason: event.reason });
+      this.finish({
+        code: event.code,
+        reason: event.reason || "socket closed",
+        source: "websocket",
+      });
     });
     socket.addEventListener("error", () => {
       // A close event always follows; let it carry the code.
@@ -44,18 +72,16 @@ export class WebSocketTransport implements RealtimeTransport {
     });
   }
 
-  disconnect(): void {
-    const socket = this.socket;
+  close(): void {
+    this.closedByClient = true;
+    this.socket?.close(1000, "client shutdown");
     this.socket = null;
-    this.callbacks = null;
-    socket?.close(1000, "client disconnect");
   }
 
-  send(message: ClientMessage): void {
-    if (this.socket?.readyState === 1 /* OPEN */) {
-      this.socket.send(JSON.stringify(message));
-    }
-  }
+  private openOnce(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(this.options.url);
+      this.socket = socket;
 
   subscribe(topics: string[], cursors: Cursors): void {
     const relevant = Object.fromEntries(
@@ -68,7 +94,7 @@ export class WebSocketTransport implements RealtimeTransport {
     this.send({ type: "unsubscribe", topics });
   }
 
-  private finish(info: { code: number; reason: string }): void {
+  private finish(info: TransportCloseEvent): void {
     const callbacks = this.callbacks;
     this.socket = null;
     this.callbacks = null;

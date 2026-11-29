@@ -19,6 +19,14 @@ function buildPattern(query: string): RegExp {
   return new RegExp(chars, "i");
 }
 
+/**
+ * Debounce delay (ms) applied before running fuzzy matching on user input.
+ * Kept short enough to feel responsive while avoiding a search on every
+ * keystroke. Configure the delay here in one place.
+ */
+export const FUZZY_SEARCH_DEBOUNCE_MS = 200;
+
+/** Filters and ranks items by the best fuzzy score across their searchable fields. */
 export function fuzzySearch<T>(
   items: T[],
   query: string,
