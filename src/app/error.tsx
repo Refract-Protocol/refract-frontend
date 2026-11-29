@@ -2,18 +2,25 @@
 
 import { useEffect } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { Navbar, Footer } from "@/components/layout";
-import { Container, Card, Button } from "@/components/ui";
+import { useAriaLive } from "@/components/ui/AriaLiveProvider";
 
-export default function ErrorBoundary({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => {
-    // eslint-disable-next-line no-console
-    console.error("Refract UI error boundary caught:", error);
-  }, [error]);
+const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
+
+export default function Error({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  const { announce } = useAriaLive();
+  const message = error.message || FALLBACK_MESSAGE;
 
   useEffect(() => {
-    Sentry.captureException(error, { tags: { boundary: "app-error" } });
-  }, [error]);
+    // Report to Sentry even when the error has no message.
+    Sentry.captureException(error);
+    announce(message);
+  }, [error, message, announce]);
 
   return (
     <div className="min-h-screen bg-pm-bg">
