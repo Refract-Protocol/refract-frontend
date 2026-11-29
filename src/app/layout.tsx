@@ -52,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <Providers>
           <PendingTxResolver />
+          <RealtimeBootstrap />
           {children}
           <TransactionTray />
           <LazyCommandPalette />
