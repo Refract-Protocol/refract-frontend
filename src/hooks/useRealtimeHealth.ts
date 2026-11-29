@@ -47,26 +47,5 @@ export function useRealtimeHealth(
       }
     };
 
-    const markSeen = () => {
-      lastSeenRef.current = Date.now();
-      evaluate();
-    };
-
-    const handleMessage = () => markSeen();
-    const handleHeartbeat = () => markSeen();
-
-    window.addEventListener('message', handleMessage);
-    window.addEventListener('realtime:heartbeat', handleHeartbeat);
-
-    const interval = window.setInterval(evaluate, 1_000);
-    evaluate();
-
-    return () => {
-      window.removeEventListener('message', handleMessage);
-      window.removeEventListener('realtime:heartbeat', handleHeartbeat);
-      window.clearInterval(interval);
-    };
-  }, [degradedAfterMs, offlineAfterMs]);
-
-  return health;
+  return { ...snapshot, lastMessageAgeMs };
 }
