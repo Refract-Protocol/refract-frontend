@@ -118,9 +118,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ToastContextValue>(() => ({ toast, dismiss }), [toast, dismiss]);
 
-  const polite = toasts.filter((item) => item.tone !== "danger");
-  const assertive = toasts.filter((item) => item.tone === "danger");
-
   return (
     <ToastContext.Provider value={value}>
       {children}
@@ -137,20 +134,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {assertiveAnnouncement}
       </div>
       <div
-        aria-live="polite"
-        aria-atomic="false"
         className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6"
+        aria-hidden="true"
       >
-        {polite.map((item) => (
-          <ToastItem key={item.id} record={item} onDismiss={dismiss} onSchedule={schedule} />
-        ))}
-      </div>
-      <div
-        aria-live="assertive"
-        aria-atomic="false"
-        className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6"
-      >
-        {assertive.map((item) => (
+        {toasts.map((item) => (
           <ToastItem key={item.id} record={item} onDismiss={dismiss} onSchedule={schedule} />
         ))}
       </div>

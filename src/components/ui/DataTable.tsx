@@ -137,13 +137,13 @@ export function DataTable<T>({
   const toggleSort = (column: Column<T>) => {
     if (!column.sortable) return;
     setSort((current) => {
-      if (!current || current.key !== column.key) {
-        return { key: column.key, direction: "asc" };
-      }
-      return {
-        key: column.key,
-        direction: current.direction === "asc" ? "desc" : "asc",
-      };
+      const next: SortState =
+        !current || current.key !== column.key
+          ? { key: column.key, direction: "asc" }
+          : { key: column.key, direction: current.direction === "asc" ? "desc" : "asc" };
+      const directionLabel = next.direction === "asc" ? "ascending" : "descending";
+      announce(`Sorted by ${column.header}, ${directionLabel}`);
+      return next;
     });
   };
 
