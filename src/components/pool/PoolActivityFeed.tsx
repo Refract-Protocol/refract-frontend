@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Card, RelativeDate } from "@/components/ui";
 import { usePoolActivity } from "@/hooks/usePoolActivity";
 import { formatAmount } from "@/lib/format";
@@ -58,3 +59,5 @@ export function PoolActivityFeed() {
     </Card>
   );
 }
+
+export const PoolActivityFeed = memo(PoolActivityFeedComponent);

@@ -147,6 +147,18 @@ export function DashboardSections({ layout, sections, onMove, onToggleHidden }: 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
 
+  const handleDragStart = (index: number) => setDragIndex(index);
+  const handleDragEnd = () => {
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+  const handleDragOver = (index: number) => setOverIndex(index);
+  const handleDrop = (index: number) => {
+    if (dragIndex !== null) onMove(dragIndex, index);
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+
   return (
     <div className="flex flex-col">
       {layout.map((item, index) => (
