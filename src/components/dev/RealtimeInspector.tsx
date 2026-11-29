@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { realtimeClient } from '@/lib/realtime/client';
 import { useRealtimeHealth } from '@/hooks/useRealtimeHealth';
+import { getCacheStats } from '@/lib/api/requestCache';
 
 export type RealtimeDirection = 'in' | 'out';
 
@@ -16,8 +17,15 @@ export interface RealtimeInspectorMessage {
   merged?: unknown;
 }
 
+export interface RealtimeStateTransition {
+  state: string;
+  at: number;
+}
+
 const MAX_LOG_LENGTH = 100;
+const MAX_STATE_HISTORY = 20;
 const MAX_PAYLOAD_CHARS = 500;
+const STATS_POLL_MS = 1000;
 
 function isDev(): boolean {
   return process.env.NODE_ENV !== 'production';
@@ -59,12 +67,33 @@ function appendBounded(
   return merged.length > MAX_LOG_LENGTH ? merged.slice(merged.length - MAX_LOG_LENGTH) : merged;
 }
 
+function appendTransition(
+  prev: RealtimeStateTransition[],
+  next: RealtimeStateTransition,
+): RealtimeStateTransition[] {
+  const merged = [...prev, next];
+  return merged.length > MAX_STATE_HISTORY
+    ? merged.slice(merged.length - MAX_STATE_HISTORY)
+    : merged;
+}
+
 export function RealtimeInspector() {
   const [messages, setMessages] = useState<RealtimeInspectorMessage[]>([]);
   const [view, setView] = useState<'raw' | 'merged'>('raw');
   const [open, setOpen] = useState(false);
+  const [cacheStats, setCacheStats] = useState(() => getCacheStats());
   const counterRef = useRef(0);
   const health = useRealtimeHealth();
+  const currentState = health?.status ?? 'unknown';
+
+  useEffect(() => {
+    if (!isDev()) return;
+    setStateHistory((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && last.state === currentState) return prev;
+      return appendTransition(prev, { state: currentState, at: Date.now() });
+    });
+  }, [currentState]);
 
   useEffect(() => {
     if (!isDev()) return;
@@ -105,6 +134,12 @@ export function RealtimeInspector() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isDev()) return;
+    const id = setInterval(() => setCacheStats(getCacheStats()), STATS_POLL_MS);
+    return () => clearInterval(id);
+  }, []);
+
   const snapshot = useMemo(() => messages.slice(), [messages]);
 
   if (!isDev()) return null;
@@ -139,7 +174,7 @@ export function RealtimeInspector() {
         }}
       >
         <span>
-          Realtime Inspector · {health?.status ?? 'unknown'}
+          Realtime Inspector · {currentState}
         </span>
         <span style={{ display: 'flex', gap: 6 }}>
           <button type="button" onClick={() => setView('raw')} disabled={view === 'raw'}>
@@ -153,8 +188,38 @@ export function RealtimeInspector() {
           </button>
         </span>
       </div>
+      <div
+        data-testid="realtime-inspector-cache-stats"
+        style={{
+          display: 'flex',
+          gap: 12,
+          padding: '4px 8px',
+          borderBottom: '1px solid #333',
+          opacity: 0.85,
+        }}
+      >
+        <span>Cache hits: {cacheStats.hits}</span>
+        <span>misses: {cacheStats.misses}</span>
+        <span>size: {cacheStats.size}</span>
+      </div>
       {open && (
         <div style={{ overflowY: 'auto', padding: 6 }}>
+          <div
+            data-testid="realtime-inspector-state-history"
+            style={{ borderBottom: '1px solid #333', paddingBottom: 6, marginBottom: 6 }}
+          >
+            <div style={{ opacity: 0.6, marginBottom: 4 }}>State history</div>
+            {stateHistory.length === 0 ? (
+              <div style={{ opacity: 0.6 }}>No state transitions yet.</div>
+            ) : (
+              stateHistory.map((entry, index) => (
+                <div key={`${entry.at}-${index}`} style={{ display: 'flex', gap: 6 }}>
+                  <span style={{ opacity: 0.6 }}>{formatTimestamp(entry.at)}</span>
+                  <span>{entry.state}</span>
+                </div>
+              ))
+            )}
+          </div>
           {snapshot.length === 0 ? (
             <div style={{ opacity: 0.6 }}>No messages yet.</div>
           ) : (

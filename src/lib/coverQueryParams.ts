@@ -1,62 +1,72 @@
-/**
- * Parsing and normalisation for the coverage range query params (`min`/`max`)
- * on the cover page URL.
- *
- * Rules:
- * - Non-numeric or negative values are rejected and replaced with defaults.
- * - When `min > max`, the two values are swapped (rather than discarded) so a
- *   hand-edited URL still produces a sensible, non-empty range.
- * - The returned `search` string is the normalised query so callers can write
- *   it back to the URL and a refresh does not re-trigger the invalid state.
- */
+import type { ReadonlyURLSearchParams } from "next/navigation";
 
-export interface CoverageBoundsDefaults {
-  min: number;
-  max: number;
+export const COVER_QUERY_KEYS = [
+  "page",
+  "type",
+  "sort",
+  "q",
+] as const;
+
+export type CoverQueryKey = (typeof COVER_QUERY_KEYS)[number];
+
+export interface CoverQueryParams {
+  page?: number;
+  type?: string;
+  sort?: string;
+  q?: string;
 }
 
-export interface NormalisedCoverageBounds {
-  min: number;
-  max: number;
-  /** True when the incoming params differed from the normalised result. */
-  changed: boolean;
-  /** Normalised query string (without leading `?`), preserving other params. */
-  search: string;
+export interface ParseQueryParamsOptions {
+  defaults?: CoverQueryParams;
 }
 
-function parseBound(raw: string | null, fallback: number): number {
-  if (raw === null) return fallback;
-  const trimmed = raw.trim();
-  if (trimmed === "") return fallback;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value < 0) return fallback;
-  return value;
-}
+export function parseCoverQueryParams(
+  searchParams: ReadonlyURLSearchParams,
+  options: ParseQueryParamsOptions = {}
+): CoverQueryParams {
+  const params: CoverQueryParams = { ...options.defaults };
 
-/**
- * Reads `min`/`max` from a query string, validates them, and returns
- * normalised bounds plus a normalised query string.
- */
-export function normaliseCoverageBounds(
-  search: string,
-  defaults: CoverageBoundsDefaults,
-): NormalisedCoverageBounds {
-  const params = new URLSearchParams(search);
-  const rawMin = params.get("min");
-  const rawMax = params.get("max");
-
-  let min = parseBound(rawMin, defaults.min);
-  let max = parseBound(rawMax, defaults.max);
-
-  if (min > max) {
-    [min, max] = [max, min];
+  const page = searchParams.get("page");
+  if (page !== null) {
+    const parsed = Number.parseInt(page, 10);
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      params.page = parsed;
+    }
   }
 
-  const changed =
-    rawMin !== String(min) || rawMax !== String(max);
+  const type = searchParams.get("type");
+  if (type !== null) {
+    params.type = type;
+  }
 
-  params.set("min", String(min));
-  params.set("max", String(max));
+  const sort = searchParams.get("sort");
+  if (sort !== null) {
+    params.sort = sort;
+  }
 
-  return { min, max, changed, search: params.toString() };
+  const q = searchParams.get("q");
+  if (q !== null) {
+    params.q = q;
+  }
+
+  return params;
+}
+
+export function serializeCoverQueryParams(params: CoverQueryParams): string {
+  const search = new URLSearchParams();
+
+  if (params.page !== undefined) {
+    search.set("page", String(params.page));
+  }
+  if (params.type !== undefined) {
+    search.set("type", params.type);
+  }
+  if (params.sort !== undefined) {
+    search.set("sort", params.sort);
+  }
+  if (params.q !== undefined) {
+    search.set("q", params.q);
+  }
+
+  return search.toString();
 }
