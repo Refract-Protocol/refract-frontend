@@ -50,6 +50,7 @@ const DEFAULT_DURATION = 5000;
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
+  const [assertiveAnnouncement, setAssertiveAnnouncement] = useState("");
   const idRef = useRef(0);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const { announce } = useAriaLive();
@@ -79,6 +80,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useCallback(
     ({ title, description, tone = "neutral", duration = DEFAULT_DURATION, action }: ToastOptions) => {
       const id = (idRef.current += 1);
+      let isNew = false;
       setToasts((current) => {
         const duplicate = current.find(
           (item) => item.title === title && item.tone === tone,
@@ -87,18 +89,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           schedule(duplicate.id, duration);
           return current;
         }
+        isNew = true;
         schedule(id, duration);
         return [...current, { id, title, description, tone, duration, action }];
       });
-      // Announce through the shared AriaLiveProvider so screen readers hear
-      // each toast exactly once. danger toasts get the assertive channel via
-      // the role="alert" on the Toast element itself; we still push a polite
-      // announcement for all tones so the message is always read.
-      const descriptionText = typeof description === "string" ? ` ${description}` : "";
-      announce(`${title}${descriptionText}`);
+      // Announce once per new toast. Danger toasts are assertive; others are
+      // polite. The AriaLiveProvider handles polite; assertive goes through a
+      // simple text node so the screen reader interrupts for critical errors.
+      if (isNew) {
+        if (tone === "danger") {
+          setAssertiveAnnouncement(title);
+        } else {
+          announce(title);
+        }
+      }
       return id;
     },
-    [schedule, announce],
+    [announce, schedule],
   );
 
   useEffect(() => {
@@ -114,6 +121,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
+      {/* Text-only assertive live region for screen-reader announcements of
+          danger toasts. Kept separate from the visual toast container so a
+          complex component insertion never prevents the announcement. */}
+      <div
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+        aria-relevant="additions text"
+        className="sr-only"
+      >
+        {assertiveAnnouncement}
+      </div>
       <div
         className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6"
         aria-hidden="true"
