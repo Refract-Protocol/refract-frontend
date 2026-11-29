@@ -8,12 +8,7 @@ results are treated as indicative only.
 
 The first event after connect (warm-up) is excluded from percentiles.
 
-| Topic class | Examples | p50 | p95 |
-| --- | --- | --- | --- |
-| Oracle readings | `oracle_update` | 250 ms | 1000 ms |
-| Quotes / pricing | `quote` | 250 ms | 1000 ms |
-| Notifications | toasts | 500 ms | 2000 ms |
-| Clock / boundary | `clock` | 250 ms | 1000 ms |
+## Render-commit budgets
 
 These are **targets** (regression guards with generous multipliers for noisy CI), not measured values.
 Budgets live in `src/lib/realtime/latencyBudget.ts` and are asserted by
