@@ -8,12 +8,14 @@ const LABEL = {
   degraded: "Degraded",
   unavailable: "Unavailable",
   unreachable: "Unreachable",
+  unknown: "Unknown",
 } as const;
 const COLOR = {
   healthy: "bg-green-500",
   degraded: "bg-yellow-500",
   unavailable: "bg-red-500",
-  unreachable: "bg-red-500",
+  unreachable: "bg-red-700",
+  unknown: "bg-gray-400",
 } as const;
 
 /** Navbar network badge with a live health state; text label, not colour alone. */
