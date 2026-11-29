@@ -10,7 +10,8 @@ import { fuzzySearch } from "@/lib/fuzzySearch";
 import { formatUsd, fromStroops } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
-const SEARCH_DEBOUNCE_MS = 200;
+/** Delay (ms) before the typed query is committed to fuzzy matching. */
+export const SEARCH_DEBOUNCE_MS = 200;
 
 interface SearchResult {
   key: string;
@@ -87,10 +88,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const groups = useMemo(
-    () => buildGroups(debouncedQuery, address ? policies ?? [] : null, address ? claims : null, coverageTypes ?? []),
-    [debouncedQuery, address, policies, claims, coverageTypes]
-  );
+  const groups = useMemo(() => buildGroups(debouncedQuery, address ? policies ?? [] : null, address ? claims : null, coverageTypes ?? []), [debouncedQuery, address, policies, claims, coverageTypes]);
   const flat = groups.flatMap((g) => g.results);
 
   useEffect(() => setActive(0), [debouncedQuery]);

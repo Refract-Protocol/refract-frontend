@@ -8,7 +8,7 @@ import { truncateAddress } from "@/lib/wallet/WalletProvider";
 import { VirtualList } from "@/components/ui/VirtualList";
 
 const VISIBLE = 5;
-const ITEM_HEIGHT = 44;
+const ROW_HEIGHT = 44;
 
 const TYPE_LABEL: Record<TransactionEntry["type"], string> = {
   buy: "Buy cover",
@@ -21,6 +21,15 @@ const STATUS_CLASS: Record<TransactionEntry["status"], string> = {
   signing: "text-pm-violet",
   confirmed: "text-pm-green",
   failed: "text-pm-red",
+  cancelled: "text-pm-text/50",
+};
+
+const STATUS_LABEL: Record<TransactionEntry["status"], string> = {
+  pending: "pending",
+  signing: "signing",
+  confirmed: "confirmed",
+  failed: "failed",
+  cancelled: "cancelled",
 };
 
 /** Corner widget listing this session's most recent transactions across every page. */
@@ -42,12 +51,11 @@ export function TransactionTray() {
         >
           <VirtualList
             items={transactions}
-            itemHeight={ITEM_HEIGHT}
-            height={VISIBLE * ITEM_HEIGHT}
-            overscan={2}
-            className="flex flex-col gap-2"
+            itemHeight={ROW_HEIGHT}
+            height={VISIBLE * ROW_HEIGHT}
+            getKey={(t) => t.id}
             renderItem={(t) => (
-              <div className="flex items-center justify-between gap-3 text-xs">
+              <div className="flex h-full items-center justify-between gap-3 text-xs">
                 <div>
                   <div className="font-semibold text-pm-text">
                     {TYPE_LABEL[t.type]} · {formatUsd(t.amount)}
