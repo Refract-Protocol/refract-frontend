@@ -111,6 +111,36 @@ for this repo.
 - **reconnectCount** — rising counts indicate an unstable backend.
 - **fallbackActive** — `true` when serving from REST.
 
+### Synthetic canary (`scripts/realtime-canary.ts`)
+
+The canary runs every 15 minutes via `.github/workflows/realtime-canary.yml` and
+prints one structured JSON line per attempt. Fields to watch in alerts and
+dashboards:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `ok` | `boolean` | `true` = probe succeeded; `false` = all attempts failed |
+| `failure` | `"transport" \| "endpoint" \| "auth" \| "timeout"` | Set when `ok` is `false`; identifies where the probe failed |
+| `connectMs` | `number \| undefined` | Milliseconds from start to WebSocket `open`; absent if the socket never opened |
+| `firstEventMs` | `number \| undefined` | Milliseconds from start to the first matching topic message; absent on failure |
+| `url` | `string` | Endpoint under test |
+| `topic` | `string` | Topic subscribed to (default `"canary"`) |
+| `attempt` | `number` | Attempt number within the run (1 … `REALTIME_CANARY_ATTEMPTS`) |
+| `ts` | `string` | ISO-8601 timestamp of the attempt |
+
+**Failure values and their meaning:**
+
+- `endpoint` — could not open the socket (bad URL, DNS failure, TLS error, or
+  `REALTIME_CANARY_URL` unset).
+- `auth` — socket closed with code `1008`, `4401`, or `4403`; check
+  `REALTIME_CANARY_TOKEN`.
+- `transport` — socket opened but closed before a matching message arrived.
+- `timeout` — no matching message within `REALTIME_CANARY_TIMEOUT_MS`
+  (default 10 000 ms).
+
+The workflow exits 1 only when every attempt fails, so a single transient miss
+does not trigger an alert.
+
 ### Disabling a topic via flags
 
 Set `realtime.topics.<topic>` to `false` in `public/flags.json` (or override at
@@ -124,3 +154,29 @@ implements it. Point the client at the mock endpoint via the realtime endpoint
 configuration and enable `realtime.enabled` locally. The mock emits `snapshot`,
 `update`, and `heartbeat` envelopes matching the contract above so `merge.ts`
 and `shadow.ts` can be exercised end to end.
+
+### Synthetic canary (`scripts/realtime-canary.ts`)
+
+The canary script runs a one-shot connect → subscribe → first-event probe against
+the live realtime endpoint. It prints one structured JSON line and exits `1` only
+after all retry attempts fail.
+
+**Output fields:**
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ok` | boolean | `true` if the first event was received within `timeoutMs` |
+| `failure` | string | Failure category when `ok` is `false` (see below) |
+| `connectMs` | number? | Time to WebSocket open, ms |
+| `firstEventMs` | number? | Time to first matching topic event, ms |
+| `attempt` | number | Which attempt this result is from (1-indexed) |
+| `ts` | ISO string | Wall-clock timestamp of this probe |
+
+**`failure` values emitted by the canary:**
+
+| Value | Meaning | First step |
+| --- | --- | --- |
+| `"endpoint"` | WebSocket connect threw (bad URL, DNS, TLS) or `REALTIME_CANARY_URL` is unset | Check the endpoint URL and network path |
+| `"transport"` | WebSocket closed before the first event was received (server-side close) | Check server logs for rejected connections |
+| `"auth"` | Server sent a `4401` close code (token rejected) | Rotate `REALTIME_CANARY_TOKEN` or check auth config |
+| `"timeout"` | First event did not arrive within `timeoutMs` (default 10 s) | Check backend event throughput; increase `REALTIME_CANARY_TIMEOUT_MS` if the endpoint is slow |

@@ -1,17 +1,16 @@
-/**
- * Retry helper with exponential backoff and jitter.
- *
- * Only transient failures are retried: network errors, timeouts, 5xx responses
- * and 429 (rate limited). Other 4xx responses fail fast. This mirrors the
- * retry policy documented in `docs/realtime-operations.md`.
- */
+import { ApiError } from './api/client';
 
 export interface RetryOptions {
-  retries?: number;
-  baseDelayMs?: number;
-  maxDelayMs?: number;
-  /** Override the default retryability classification. */
-  shouldRetry?: (error: unknown) => boolean;
+  /** Extra attempts after the first one. */
+  retries: number;
+  /** Delay before the first retry; doubles on each subsequent one. */
+  baseDelayMs: number;
+  /** Only errors this returns true for are retried; anything else is rethrown immediately. */
+  isRetryable: (err: unknown) => boolean;
+  /** Injectable for tests. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Called once when retries are exhausted (or a non-retryable error is thrown). */
+  onExhausted?: (err: unknown) => void;
 }
 
 const DEFAULT_RETRIES = 3;
@@ -85,7 +84,7 @@ function backoffDelay(attempt: number, baseDelayMs: number, maxDelayMs: number):
 
 export async function withRetry<T>(
   fn: () => Promise<T>,
-  options: RetryOptions = {}
+  { retries, baseDelayMs, isRetryable, sleep = defaultSleep, onExhausted }: RetryOptions
 ): Promise<T> {
   const retries = options.retries ?? DEFAULT_RETRIES;
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
@@ -96,10 +95,10 @@ export async function withRetry<T>(
   for (;;) {
     try {
       return await fn();
-    } catch (error) {
-      if (attempt >= retries || !shouldRetry(error)) throw error;
-      await delay(backoffDelay(attempt, baseDelayMs, maxDelayMs));
-      attempt += 1;
+    } catch (err) {
+      if (attempt >= retries || !isRetryable(err)) throw err;
+      if (err instanceof ApiError && typeof err.status === 'number' && err.status < 500) throw err;
+      await sleep(baseDelayMs * 2 ** attempt);
     }
   }
 }
