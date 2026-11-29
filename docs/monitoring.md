@@ -48,10 +48,18 @@ stack traces.
 - URL query strings (request URL, query string, and breadcrumb URLs)
 - User email and IP address
 
-### Malformed events
+## Sentry initialisation entry points
 
-The scrubber never drops an event. If an event is missing an expected field (for example a
-request without headers, or a breadcrumb without a URL), the scrubber logs a warning and returns
-the event unscrubbed so the underlying error still reaches Sentry. In development the warning is
-written with `console.warn`; in production it is attached as a Sentry breadcrumb. This surfaces
-configuration problems instead of silently hiding real errors.
+Sentry is initialised once per runtime from three files at the repo root:
+
+| File | Runtime |
+|---|---|
+| `sentry.client.config.ts` | Browser (Next.js client bundle) |
+| `sentry.server.config.ts` | Node.js server (API routes, SSR) |
+| `sentry.edge.config.ts` | Edge runtime (middleware) |
+
+Each entry point calls `Sentry.init()` and wires the `beforeSend` hook to the
+scrubber in `src/lib/monitoring/scrub.ts`. **When adding a new field to a Sentry
+event**, check whether it contains PII or secrets — if it does, add a scrub rule
+to `src/lib/monitoring/scrub.ts` before shipping, then update the "Kept" /
+"Redacted" lists in the Data scrubbing section above.

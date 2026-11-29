@@ -125,30 +125,28 @@ configuration and enable `realtime.enabled` locally. The mock emits `snapshot`,
 `update`, and `heartbeat` envelopes matching the contract above so `merge.ts`
 and `shadow.ts` can be exercised end to end.
 
-### Realtime canary
+### Synthetic canary (`scripts/realtime-canary.ts`)
 
-`scripts/realtime-canary.ts` is the alert source for the realtime transport. It
-connects to the realtime endpoint, waits for a `heartbeat`, and emits a named
-alert on any transport failure. **The script exits non-zero (`1`) when any
-transport failure occurs and `0` only on a fully successful run**, so it can be
-used directly as a CI gate.
+The canary script runs a one-shot connect → subscribe → first-event probe against
+the live realtime endpoint. It prints one structured JSON line and exits `1` only
+after all retry attempts fail.
 
-Run it against the local mock server to confirm a healthy path:
+**Output fields:**
 
-```bash
-node scripts/realtime-canary.ts
-```
+| Field | Type | Description |
+| --- | --- | --- |
+| `ok` | boolean | `true` if the first event was received within `timeoutMs` |
+| `failure` | string | Failure category when `ok` is `false` (see below) |
+| `connectMs` | number? | Time to WebSocket open, ms |
+| `firstEventMs` | number? | Time to first matching topic event, ms |
+| `attempt` | number | Which attempt this result is from (1-indexed) |
+| `ts` | ISO string | Wall-clock timestamp of this probe |
 
-Run it against a stopped endpoint to confirm the gate trips (exit code `1`).
+**`failure` values emitted by the canary:**
 
-Alerts emitted by the canary (these names are the contract — keep them in sync
-with the script):
-
-| Alert | Meaning |
-| --- | --- |
-| `realtime_canary_connect_failed` | The transport could not establish a connection |
-| `realtime_canary_heartbeat_timeout` | Connected, but no `heartbeat` arrived in time |
-| `realtime_canary_transport_error` | The transport errored or closed unexpectedly |
-
-Any of the above causes a non-zero exit code, so CI alerts on the canary job
-failing.
+| Value | Meaning | First step |
+| --- | --- | --- |
+| `"endpoint"` | WebSocket connect threw (bad URL, DNS, TLS) or `REALTIME_CANARY_URL` is unset | Check the endpoint URL and network path |
+| `"transport"` | WebSocket closed before the first event was received (server-side close) | Check server logs for rejected connections |
+| `"auth"` | Server sent a `4401` close code (token rejected) | Rotate `REALTIME_CANARY_TOKEN` or check auth config |
+| `"timeout"` | First event did not arrive within `timeoutMs` (default 10 s) | Check backend event throughput; increase `REALTIME_CANARY_TIMEOUT_MS` if the endpoint is slow |

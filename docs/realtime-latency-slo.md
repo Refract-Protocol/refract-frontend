@@ -8,29 +8,20 @@ results are treated as indicative only.
 
 The first event after connect (warm-up) is excluded from percentiles.
 
-| Topic class | Examples | p50 | p95 |
-| --- | --- | --- | --- |
-| Oracle readings | `oracle_update` | 250 ms | 1000 ms |
-| Quotes / pricing | `quote` | 250 ms | 1000 ms |
-| Notifications | toasts | 500 ms | 2000 ms |
-| Clock / boundary | `clock` | 250 ms | 1000 ms |
+## Render-commit budgets
 
-These are regression guards with generous multipliers for noisy CI, not performance guarantees.
+These are **targets** (regression guards with generous multipliers for noisy CI), not measured values.
 Budgets live in `src/lib/realtime/latencyBudget.ts` and are asserted by
 `src/lib/realtime/latency.test.ts`, which fails with a per-topic diff and also fails on zero samples.
 
-## Benchmark artifact
-
-`scripts/realtime-benchmark.mjs` measures the same interval and writes a machine-readable artifact so
-CI can diff against the committed baseline. Pass `--out <path>` to choose the destination; the default
-is `reports/realtime-benchmark-baseline.json`. The written JSON uses the same shape as the committed
-baseline (per-topic p50/p95 plus sample counts), so a run can be compared directly against it:
-
-```bash
-node scripts/realtime-benchmark.mjs --out /tmp/bench.json
-```
-
-The numbers quoted in the table above should be sourced from this baseline artifact.
+> **Note on the benchmark baseline:** `reports/realtime-benchmark-baseline.json` records a separate,
+> complementary set of measurements — component-commit duration (`medianCommitDurationMs`,
+> `p95CommitDurationMs`), long-task count, and interaction latency — produced by
+> `scripts/realtime-benchmark.mjs` running 100 oracle pushes at 25 Hz across five browser runs.
+> Those figures measure client-side rendering performance (store write → paint), not the network
+> hop measured by this SLO table, so the two data sets are not directly comparable. To regenerate
+> the baseline, run `node scripts/realtime-benchmark.mjs` with a local server and commit the
+> updated JSON.
 
 # Data-usage accounting
 

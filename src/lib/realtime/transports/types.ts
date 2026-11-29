@@ -5,25 +5,49 @@ export interface ConnectContext {
   signal?: AbortSignal;
 }
 
-/**
- * Structured payload emitted whenever a transport closes.
- *
- * - `code` mirrors the WebSocket close code / HTTP status / synthetic code.
- * - `reason` is a human-readable explanation suitable for logs and Sentry.
- * - `source` identifies which transport path produced the close.
- */
 export interface TransportCloseEvent {
   code: number;
   reason: string;
-  source: "websocket" | "sse" | "long-poll";
+}
+
+export interface TransportCloseInfo extends TransportCloseEvent {
+  /** The server rejected our credentials; reconnecting will not help. */
+  auth?: boolean;
+  /** The server does not offer this transport at all (e.g. 404); try the next tier. */
+  unsupported?: boolean;
 }
 
 export interface TransportCallbacks {
   onOpen(): void;
-  onFrame(data: unknown): void;
-  onClose(info: TransportCloseEvent): void;
+  /** A raw frame: a string (WS/SSE) or an already-parsed object (long-poll batch entries). */
+  onFrame(frame: unknown): void;
+  /** Called once when the transport stops on its own. Not called after `disconnect()`. */
+  onClose(event: TransportCloseEvent): void;
 }
 
+export interface ConnectContext {
+  topics: string[];
+  /** Live view of the client's resume cursors; read at request time. */
+  getCursors(): Cursors;
+  /**
+   * Optional hint for the initial delay (in ms) the transport should wait
+   * before its first reconnect attempt.  Corresponds to the SSE `retry:`
+   * field and to the documented `reconnectDelay` client option.  Transports
+   * that implement their own backoff loop SHOULD honour this value as the
+   * base delay for the first attempt; they MAY ignore it if the server
+   * supplies a more specific backoff via protocol-level metadata (e.g. a
+   * `Retry-After` header or an SSE `retry:` event).  Defaults to 1 000 ms
+   * when absent (issue #546).
+   */
+  reconnectDelay?: number;
+}
+
+/**
+ * The narrow, duck-typed contract every realtime transport implements.
+ * Transports only move frames: decoding, de-duplication, cursors, reconnect
+ * policy and fan-out all live in the client so they behave identically
+ * regardless of which transport won negotiation.
+ */
 export interface RealtimeTransport {
   readonly kind: "websocket" | "sse" | "long-poll";
   connect(ctx: ConnectContext, callbacks: TransportCallbacks): void;
@@ -32,3 +56,30 @@ export interface RealtimeTransport {
   subscribe(topics: string[], cursors: Cursors): void;
   unsubscribe(topics: string[]): void;
 }
+
+export interface TransportFactory {
+  kind: TransportKind;
+  /**
+   * Base delay (ms) before the first reconnect attempt. The transport uses
+   * exponential backoff starting from this value, capped at a fixed maximum.
+   * For WebSocket and SSE the client's backoff policy applies this value;
+   * for long-poll the transport itself reads it as `backoffBaseMs`.
+   * Defaults to 1 000 ms when unset.
+   */
+  reconnectDelay?: number;
+  isSupported(): boolean;
+  create(): RealtimeTransport;
+}
+
+/**
+ * Type-only re-exports of the concrete transport factories.
+ *
+ * These are declared with `export type` so they are erased at compile time and
+ * never emit a runtime import of `sse.ts`, `websocket.ts` or `longPoll.ts`.
+ * Consumers that need a transport at runtime must import the specific module
+ * directly (e.g. `import { createSseTransport } from "./sse"`) rather than
+ * going through a barrel, so bundlers can tree-shake unused transports.
+ */
+export type { SseTransportFactory } from "./sse";
+export type { WebSocketTransportFactory } from "./websocket";
+export type { LongPollTransportFactory } from "./longPoll";
