@@ -1,13 +1,24 @@
-import { retryWithBackoff } from "../../retry";
+import type { ClientMessage, Cursors } from "../topics";
+import type {
+  ConnectContext,
+  RealtimeTransport,
+  TransportCallbacks,
+  TransportCloseEvent,
+} from "./types";
+
+type WebSocketCtor = new (url: string) => WebSocket;
 
 export interface WebSocketTransportOptions {
   url: string;
-  /** Extra reconnect attempts after the first connection drops. */
-  retries?: number;
-  /** Delay before the first reconnect; doubles on each subsequent one. */
-  baseDelayMs?: number;
-  onMessage?: (data: string) => void;
-  onError?: (err: unknown) => void;
+  /** Injectable for tests and the chaos harness. Defaults to the global WebSocket. */
+  WebSocketImpl?: WebSocketCtor;
+  /**
+   * Base reconnect delay (ms). WebSocket reconnect policy is managed by the
+   * client's backoff config (`BackoffConfig.baseDelayMs`), not this transport.
+   * Declaring the option here aligns the interface with the transport contract;
+   * the client reads it from `TransportFactory.reconnectDelay`.
+   */
+  reconnectDelay?: number;
 }
 
 /** Close codes that indicate a transient failure worth retrying. */
@@ -27,13 +38,37 @@ export class WebSocketTransport {
 
   constructor(private readonly options: WebSocketTransportOptions) {}
 
-  connect(): Promise<void> {
-    this.closedByClient = false;
-    return retryWithBackoff(() => this.openOnce(), {
-      retries: this.options.retries ?? 5,
-      baseDelayMs: this.options.baseDelayMs ?? 500,
-      isRetryable: (err) =>
-        err instanceof WebSocketTerminalCloseError ? false : true,
+  connect(_ctx: ConnectContext, callbacks: TransportCallbacks): void {
+    this.callbacks = callbacks;
+    const Impl = this.opts.WebSocketImpl ?? WebSocket;
+    let socket: WebSocket;
+    try {
+      socket = new Impl(this.opts.url);
+    } catch (err) {
+      queueMicrotask(() =>
+        this.finish({ code: 1006, reason: `connect failed: ${String(err)}`, source: "websocket" })
+      );
+      return;
+    }
+    this.socket = socket;
+
+    socket.addEventListener("open", () => {
+      if (this.socket === socket) this.callbacks?.onOpen();
+    });
+    socket.addEventListener("message", (event) => {
+      if (this.socket === socket) this.callbacks?.onFrame(event.data);
+    });
+    socket.addEventListener("close", (event) => {
+      if (this.socket !== socket) return;
+      this.finish({
+        code: event.code,
+        reason: event.reason || "socket closed",
+        source: "websocket",
+      });
+    });
+    socket.addEventListener("error", () => {
+      // A close event always follows; let it carry the code.
+      if (this.socket === socket) socket.close();
     });
   }
 
@@ -48,20 +83,21 @@ export class WebSocketTransport {
       const socket = new WebSocket(this.options.url);
       this.socket = socket;
 
-      socket.onopen = () => resolve();
-      socket.onmessage = (event) => this.options.onMessage?.(String(event.data));
-      socket.onerror = (event) => this.options.onError?.(event);
-      socket.onclose = (event) => {
-        this.socket = null;
-        if (this.closedByClient) return;
-        if (RETRYABLE_CLOSE_CODES.has(event.code)) {
-          reject(new Error(`WebSocket closed with retryable code ${event.code}`));
-          return;
-        }
-        const err = new WebSocketTerminalCloseError(event.code, event.reason);
-        this.options.onError?.(err);
-        reject(err);
-      };
-    });
+  subscribe(topics: string[], cursors: Cursors): void {
+    const relevant = Object.fromEntries(
+      Object.entries(cursors).filter(([topic]) => topics.includes(topic))
+    );
+    this.send({ type: "subscribe", topics, cursors: relevant });
+  }
+
+  unsubscribe(topics: string[]): void {
+    this.send({ type: "unsubscribe", topics });
+  }
+
+  private finish(info: TransportCloseEvent): void {
+    const callbacks = this.callbacks;
+    this.socket = null;
+    this.callbacks = null;
+    callbacks?.onClose(info);
   }
 }

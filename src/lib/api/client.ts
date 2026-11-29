@@ -1,50 +1,111 @@
-export interface ApiErrorEnvelope {
-  code?: string;
-  message?: string;
-}
+import { env } from "@/lib/env";
+import { getDataSource } from "@/lib/api/dataSource";
+/**
+ * Thin fetch wrapper for the Refract backend (see refract-backend/src/routes/*.ts
+ * for the source of truth on these shapes). Defaults to a local dev server;
+ * override with NEXT_PUBLIC_API_URL in production.
+ *
+ * The backend is not always running in this environment, so every call site
+ * that uses this client is expected to catch `ApiUnreachableError` and fall
+ * back to a clearly-labeled fixture — see src/lib/fixtures/.
+ */
+export const API_BASE_URL = env.NEXT_PUBLIC_API_URL;
 
-/** Error thrown for non-2xx API responses, preserving the server error envelope. */
+/** Active data source mode, resolved via the shared helper in dataSource.ts. */
+export const DATA_SOURCE = getDataSource();
+
 export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
+  status?: number;
+  code?: string;
+  cause?: unknown;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    message: string,
+    options: { status?: number; code?: string; cause?: unknown } = {},
+  ) {
     super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
+    this.name = 'ApiError';
+    this.status = options.status;
+    this.code = options.code;
+    this.cause = options.cause;
   }
 }
 
-async function parseErrorBody(response: Response): Promise<ApiErrorEnvelope | null> {
+export interface RequestOptions extends RequestInit {
+  baseUrl?: string;
+}
+
+const DEFAULT_BASE_URL = '/api';
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { baseUrl = DEFAULT_BASE_URL, headers, ...rest } = options;
+  const url = `${baseUrl}${path}`;
+
+  let response: Response;
   try {
-    const body = await response.json();
-    if (body && typeof body === "object") {
-      return body as ApiErrorEnvelope;
-    }
-    return null;
-  } catch {
-    return null;
+    response = await fetch(url, {
+      ...rest,
+      headers: {
+        'Content-Type': 'application/json',
+        ...headers,
+      },
+    });
+  } catch (cause) {
+    throw new ApiError(
+      `Network request to ${url} failed`,
+      { code: 'NETWORK_ERROR', cause },
+    );
   }
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
-  const envelope = await parseErrorBody(response);
-  const statusText = response.statusText || `HTTP ${response.status}`;
-  const code = envelope?.code ?? statusText;
-  const message = envelope?.message ?? statusText;
-  return new ApiError(response.status, code, message);
-}
-
-export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(input, init);
   if (!response.ok) {
-    throw await toApiError(response);
+    let message = `Request to ${url} failed with status ${response.status}`;
+    let code: string | undefined;
+    try {
+      const body = await response.json();
+      if (body && typeof body === 'object') {
+        if (typeof body.message === 'string') message = body.message;
+        if (typeof body.code === 'string') code = body.code;
+      }
+    } catch {
+      // Ignore body parse failures; keep the human-readable default message.
+    }
+    throw new ApiError(message, { status: response.status, code });
   }
-  return response;
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  try {
+    return (await response.json()) as T;
+  } catch (cause) {
+    throw new ApiError(
+      `Failed to parse response from ${url}`,
+      { status: response.status, code: 'PARSE_ERROR', cause },
+    );
+  }
 }
 
-export async function apiJson<T>(input: string, init?: RequestInit): Promise<T> {
-  const response = await apiFetch(input, init);
-  return (await response.json()) as T;
-}
+export const apiClient = {
+  get<T>(path: string, options?: RequestOptions): Promise<T> {
+    return request<T>(path, { ...options, method: 'GET' });
+  },
+  post<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return request<T>(path, {
+      ...options,
+      method: 'POST',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  },
+  put<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return request<T>(path, {
+      ...options,
+      method: 'PUT',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  },
+  delete<T>(path: string, options?: RequestOptions): Promise<T> {
+    return request<T>(path, { ...options, method: 'DELETE' });
+  },
+};
