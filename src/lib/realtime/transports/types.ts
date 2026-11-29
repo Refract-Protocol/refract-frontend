@@ -1,6 +1,9 @@
 import type { ClientMessage, Cursors } from "../topics";
 
-export type TransportKind = "websocket" | "sse" | "long-poll";
+export interface ConnectContext {
+  /** Abort signal that fires when the transport should stop reconnecting. */
+  signal?: AbortSignal;
+}
 
 export interface TransportCloseEvent {
   code: number;
@@ -46,7 +49,7 @@ export interface ConnectContext {
  * regardless of which transport won negotiation.
  */
 export interface RealtimeTransport {
-  readonly kind: TransportKind;
+  readonly kind: "websocket" | "sse" | "long-poll";
   connect(ctx: ConnectContext, callbacks: TransportCallbacks): void;
   disconnect(): void;
   send(message: ClientMessage): void;

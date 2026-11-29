@@ -32,7 +32,9 @@ export class SseTransport implements RealtimeTransport {
     try {
       source = new Impl(this.opts.url);
     } catch (err) {
-      queueMicrotask(() => this.finish({ code: 1006, reason: `connect failed: ${String(err)}` }));
+      queueMicrotask(() =>
+        this.finish({ code: 1006, reason: `connect failed: ${String(err)}`, source: "sse" }),
+      );
       return;
     }
     this.source = source;
