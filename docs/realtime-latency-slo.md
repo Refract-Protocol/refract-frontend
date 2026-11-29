@@ -10,26 +10,18 @@ The first event after connect (warm-up) is excluded from percentiles.
 
 ## Render-commit budgets
 
-The committed baseline in `reports/realtime-benchmark-baseline.json` records React commit
-duration under a 100-oracle-push workload at 25 Hz across the landing page, `/cover`, and `/provide`
-(median of five browser runs).
+These are **targets** (regression guards with generous multipliers for noisy CI), not measured values.
+Budgets live in `src/lib/realtime/latencyBudget.ts` and are asserted by
+`src/lib/realtime/latency.test.ts`, which fails with a per-topic diff and also fails on zero samples.
 
-| Metric | Budget |
-| --- | --- |
-| Median commit duration | 16 ms |
-| p95 commit duration | 50 ms |
-| Long-task count | 0 |
-| p98 interaction duration | 200 ms |
-
-`scripts/realtime-benchmark.mjs` runs the browser workload and exits non-zero if any measured
-value exceeds the corresponding budget. These numbers are regression guards, not performance
-guarantees.
-
-## End-to-end latency assertions
-
-Budgets for the full server-event → store-write path live in `src/lib/realtime/latencyBudget.ts`
-and are asserted by `src/lib/realtime/latency.test.ts`, which fails with a per-topic diff and
-also fails on zero samples.
+> **Note on the benchmark baseline:** `reports/realtime-benchmark-baseline.json` records a separate,
+> complementary set of measurements — component-commit duration (`medianCommitDurationMs`,
+> `p95CommitDurationMs`), long-task count, and interaction latency — produced by
+> `scripts/realtime-benchmark.mjs` running 100 oracle pushes at 25 Hz across five browser runs.
+> Those figures measure client-side rendering performance (store write → paint), not the network
+> hop measured by this SLO table, so the two data sets are not directly comparable. To regenerate
+> the baseline, run `node scripts/realtime-benchmark.mjs` with a local server and commit the
+> updated JSON.
 
 # Data-usage accounting
 
