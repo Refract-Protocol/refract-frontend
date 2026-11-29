@@ -3,6 +3,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { TransactionTray } from "@/components/TransactionTray";
 import { PendingTxResolver } from "@/lib/wallet/PendingTxResolver";
+import { LazyCommandPalette } from "@/components/LazyCommandPalette";
 
 export const metadata: Metadata = {
   title: {
@@ -29,14 +30,32 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/inter-var.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/jetbrains-mono-var.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="font-body">
         <a href="#main-content" className="pm-skip-link">
           Skip to main content
         </a>
         <Providers>
           <PendingTxResolver />
+          <RealtimeBootstrap />
           {children}
           <TransactionTray />
+          <LazyCommandPalette />
         </Providers>
       </body>
     </html>
