@@ -56,6 +56,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       { code: 'NETWORK_ERROR', cause },
     );
   }
+}
 
   if (!response.ok) {
     let message = `Request to ${url} failed with status ${response.status}`;

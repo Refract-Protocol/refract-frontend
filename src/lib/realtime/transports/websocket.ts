@@ -21,12 +21,22 @@ export interface WebSocketTransportOptions {
   reconnectDelay?: number;
 }
 
-export class WebSocketTransport implements RealtimeTransport {
-  readonly kind = "websocket" as const;
-  private socket: WebSocket | null = null;
-  private callbacks: TransportCallbacks | null = null;
+/** Close codes that indicate a transient failure worth retrying. */
+const RETRYABLE_CLOSE_CODES = new Set([1006, 1011, 1012, 1013]);
 
-  constructor(private readonly opts: WebSocketTransportOptions) {}
+/** Error raised when the socket closes with a code we should not retry. */
+export class WebSocketTerminalCloseError extends Error {
+  constructor(public readonly code: number, reason: string) {
+    super(`WebSocket closed with non-retryable code ${code}${reason ? `: ${reason}` : ""}`);
+    this.name = "WebSocketTerminalCloseError";
+  }
+}
+
+export class WebSocketTransport {
+  private socket: WebSocket | null = null;
+  private closedByClient = false;
+
+  constructor(private readonly options: WebSocketTransportOptions) {}
 
   connect(_ctx: ConnectContext, callbacks: TransportCallbacks): void {
     this.callbacks = callbacks;
@@ -62,18 +72,16 @@ export class WebSocketTransport implements RealtimeTransport {
     });
   }
 
-  disconnect(): void {
-    const socket = this.socket;
+  close(): void {
+    this.closedByClient = true;
+    this.socket?.close(1000, "client shutdown");
     this.socket = null;
-    this.callbacks = null;
-    socket?.close(1000, "client disconnect");
   }
 
-  send(message: ClientMessage): void {
-    if (this.socket?.readyState === 1 /* OPEN */) {
-      this.socket.send(JSON.stringify(message));
-    }
-  }
+  private openOnce(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(this.options.url);
+      this.socket = socket;
 
   subscribe(topics: string[], cursors: Cursors): void {
     const relevant = Object.fromEntries(

@@ -97,6 +97,7 @@ export class LongPollTransport implements RealtimeTransport {
       if (this.stopped) return;
       this.finish({ code: 1006, reason: `poll error: ${String(err)}` });
     }
+    // … rest of the response handling (parsing, cursors, events) unchanged …
   }
 
   private finish(info: TransportCloseEvent): void {
