@@ -43,7 +43,7 @@
     "@sentry/nextjs": "11.8.0",
     "@stellar/freighter-api": "^6.0.1",
     "@stellar/stellar-sdk": "^17.2.0",
-    "@walletconnect/sign-client": "^2.26.0",
+    "@walletconnect/sign-client": "^2.26.1",
     "@tanstack/react-query": "^5.104.0",
     "@testing-library/dom": "^10.4.2",
     "framer-motion": "^11.0.0",
