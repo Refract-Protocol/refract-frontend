@@ -2,7 +2,8 @@
  * Stories for RealtimeConnectionStatus.
  *
  * Every connection state is covered: connected, connecting, reconnecting,
- * degraded, error, and REST-only (circuit open). Deterministic — no sockets.
+ * degraded, error, terminal disconnected (retry offered), and REST-only
+ * (circuit open). Deterministic — no sockets.
  */
 import type { Meta, StoryObj } from '@storybook/react';
 import { RealtimeConnectionStatus } from './RealtimeConnectionStatus';
@@ -10,7 +11,7 @@ import { withMockRealtime, mockRealtimeClient, setMockHealth } from '@/lib/realt
 import { RealtimeClient } from '@/lib/realtime/client';
 
 // Build a small helper so each story gets its own isolated client.
-function clientForHealth(health: 'healthy' | 'degraded' | 'unavailable') {
+function clientForHealth(health: 'healthy' | 'degraded' | 'unavailable' | 'disconnected') {
   const c = new RealtimeClient({ createSocket: null, url: () => 'ws://mock/ws' });
   c.health.setConnection(health);
   return c;
@@ -50,6 +51,15 @@ export const Error: Story = {
   args: { client: clientForHealth('unavailable') },
 };
 
+export const Disconnected: Story = {
+  render: () => {
+    const c = new RealtimeClient({ createSocket: null, url: () => 'ws://mock/ws' });
+    // Terminal state: reconnect budget spent, manual retry offered.
+    c.health.setConnection('disconnected');
+    return <RealtimeConnectionStatus client={c} />;
+  },
+};
+
 export const RestOnly: Story = {
   render: () => {
     const c = new RealtimeClient({
@@ -68,10 +78,11 @@ export const RestOnly: Story = {
 // ---------------------------------------------------------------------------
 export const AllStates: Story = {
   render: () => {
-    const states: Array<{ label: string; health: 'healthy' | 'degraded' | 'unavailable'; circuit?: boolean }> = [
+    const states: Array<{ label: string; health: 'healthy' | 'degraded' | 'unavailable' | 'disconnected'; circuit?: boolean }> = [
       { label: 'Connected', health: 'healthy' },
       { label: 'Degraded', health: 'degraded' },
-      { label: 'Disconnected', health: 'unavailable' },
+      { label: 'Unavailable', health: 'unavailable' },
+      { label: 'Disconnected', health: 'disconnected' },
     ];
     return (
       <div className="flex flex-col gap-4 p-4">
