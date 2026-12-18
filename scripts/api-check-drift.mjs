@@ -19,7 +19,18 @@ import { join } from "node:path";
 const SPEC = "openapi/refract-api.yaml";
 const COMMITTED = "src/lib/api/generated/schema.d.ts";
 const CACHE_DIR = ".api-drift-cache";
-const CACHE_KEY = statSync(SPEC).mtimeMs.toString(36);
+
+let specStat;
+try {
+  specStat = statSync(SPEC);
+  readFileSync(SPEC, "utf8");
+} catch (error) {
+  console.error(
+    `Missing or unreadable OpenAPI spec: ${SPEC}\n${error instanceof Error ? error.message : String(error)}`
+  );
+  process.exit(1);
+}
+const CACHE_KEY = specStat.mtimeMs.toString(36);
 const CACHE_FILE = join(CACHE_DIR, `${CACHE_KEY}.d.ts`);
 
 let generated;
@@ -27,7 +38,20 @@ if (existsSync(CACHE_FILE)) {
   generated = readFileSync(CACHE_FILE, "utf8");
 } else {
   const fresh = join(mkdtempSync(join(tmpdir(), "api-drift-")), "schema.d.ts");
-  execFileSync("npx", ["openapi-typescript", SPEC, "-o", fresh], { stdio: "ignore" });
+  try {
+    execFileSync("npx", ["openapi-typescript", SPEC, "-o", fresh], {
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+  } catch (error) {
+    const stderr =
+      error && typeof error === "object" && "stderr" in error && error.stderr
+        ? String(error.stderr)
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    console.error(`Failed to parse OpenAPI spec: ${SPEC}\n${stderr}`);
+    process.exit(1);
+  }
   generated = readFileSync(fresh, "utf8");
   try {
     if (!existsSync(CACHE_DIR)) {

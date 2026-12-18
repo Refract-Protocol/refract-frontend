@@ -4,7 +4,15 @@ Thanks for contributing to Refract!
 
 ## Development
 
-Install dependencies and start the dev server as usual. The app talks to
+Install dependencies, then create your local environment file from the
+template before starting the dev server:
+
+```sh
+cp .env.example .env.local
+```
+
+`.env.local` is required: `npm run dev` fails fast with a non-zero exit and
+prints the copy command above if the file is missing. The app talks to
 `refract-backend` over `NEXT_PUBLIC_API_URL` for REST; the realtime layer is
 optional and off by default.
 
