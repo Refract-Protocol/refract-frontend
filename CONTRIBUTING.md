@@ -8,6 +8,21 @@ Install dependencies and start the dev server as usual. The app talks to
 `refract-backend` over `NEXT_PUBLIC_API_URL` for REST; the realtime layer is
 optional and off by default.
 
+### Environment variables
+
+`src/lib/env.ts` validates the environment at boot and fails fast when a
+required variable is missing or malformed. Copy `.env.example` to `.env.local`
+and fill in the required values below.
+
+| Variable | Required | Validation rule |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | Required | Must be a valid URL; used for REST calls to `refract-backend`. |
+| `NEXT_PUBLIC_REALTIME_TOPICS_OVERRIDE` | Optional | Comma-separated topic overrides; malformed entries fail closed. |
+| `NEXT_PUBLIC_REALTIME_URL` | Optional | Must be a valid WebSocket URL when set; realtime is off by default. |
+
+If the app exits at startup with an environment validation error, check that
+every required variable is set to a non-empty, valid value.
+
 ## API drift check
 
 `scripts/api-check-drift.mjs` compares the committed OpenAPI spec at

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CommandItem, STATIC_COMMANDS, searchCommands, wrapIndex } from "@/lib/commands";
+import { useAriaLive } from "@/components/ui/AriaLiveProvider";
 
 export function CommandPalette() {
   const router = useRouter();
@@ -11,6 +12,7 @@ export function CommandPalette() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const announce = useAriaLive();
 
   const results = useMemo(() => {
     return searchCommands(query, STATIC_COMMANDS);
@@ -53,6 +55,15 @@ export function CommandPalette() {
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isOpen]);
+
+  // Announce the active option to screen readers when the selection changes
+  useEffect(() => {
+    if (!isOpen) return;
+    const active = results[selectedIndex];
+    if (active) {
+      announce(active.label);
+    }
+  }, [selectedIndex, isOpen, results, announce]);
 
   // Scroll active item into view
   useEffect(() => {
