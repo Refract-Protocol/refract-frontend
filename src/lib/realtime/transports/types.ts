@@ -86,7 +86,11 @@ export interface TransportFactory {
    */
   reconnectDelay?: number;
   isSupported(): boolean;
-  create(): RealtimeTransport;
+  /**
+   * Creates the transport. May be async so transports that are not statically
+   * imported (e.g. long-poll) can be loaded on demand via dynamic `import()`.
+   */
+  create(): RealtimeTransport | Promise<RealtimeTransport>;
 }
 
 /**
