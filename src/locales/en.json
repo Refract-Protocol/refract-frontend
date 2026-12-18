@@ -2,7 +2,8 @@
   "common": {
     "appName": "Handsoff",
     "loading": "Loading…",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "close": "Close dialog"
   },
   "nav": {
     "home": "Home",
