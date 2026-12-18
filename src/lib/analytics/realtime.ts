@@ -24,6 +24,7 @@ let flushScheduled = false;
 const WINDOW_MS = 60_000;
 const MAX_QUEUE = 64;
 const KNOWN_TOPICS = new Set(["oracle_update", "recent_claims", "claims", "notifications"]);
+const encoder = new TextEncoder();
 
 export function setRealtimeAnalyticsSink(next: RealtimeAnalyticsSink): void {
   sink = next;
