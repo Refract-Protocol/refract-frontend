@@ -1,4 +1,5 @@
 import { ApiUnreachableError } from "@/lib/api/client";
+import { getCached } from "@/lib/api/requestCache";
 import { env } from "@/lib/env";
 
 /** What every fixture-backed read hook's query resolves to. */
@@ -37,6 +38,11 @@ export async function queryFnWithFixtureFallback<T>(
   { signal, fallbackOnAnyError = false, isEmpty, errorMessage = "Failed to load data" }: FallbackOptions<T> = {}
 ): Promise<FixtureResult<T>> {
   const fallbackEnabled = env.useFixtureFallback && env.isProduction === false;
+
+  const cached = getCached<T>(fetcher);
+  if (cached !== undefined) {
+    return { data: cached, isFixture: false, error: null };
+  }
 
   try {
     const data = await fetcher();
