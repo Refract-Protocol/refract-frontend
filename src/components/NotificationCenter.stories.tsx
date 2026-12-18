@@ -270,3 +270,29 @@ export const Overflow: Story = {
     })),
   },
 };
+
+// ---------------------------------------------------------------------------
+// Large list (100+ notifications across multiple groups) — use with the
+// React DevTools Profiler to eyeball the cost of grouping/sorting.
+// ---------------------------------------------------------------------------
+const LARGE_NOTIFICATION_TYPES = [
+  'oracle_trigger',
+  'claim_payout',
+  'policy_expiring',
+  'policy_created',
+] as const;
+
+export const LargeList: Story = {
+  args: {
+    notifications: Array.from({ length: 150 }, (_, i) => ({
+      id: `large-${i}`,
+      type: LARGE_NOTIFICATION_TYPES[i % LARGE_NOTIFICATION_TYPES.length]!,
+      title: `Notification ${i + 1}`,
+      message: `This is notification number ${i + 1} in a large list used to inspect grouping and sorting render cost.`,
+      timestamp: Date.now() - i * 30_000,
+      read: i % 4 === 0,
+      severity: (['info', 'warning', 'success', 'critical'] as const)[i % 4]!,
+      href: i % 5 === 0 ? '/policies' : undefined,
+    })),
+  },
+};
