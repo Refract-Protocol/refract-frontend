@@ -27,11 +27,22 @@ function warnUnknownKeys(searchParams: URLSearchParams): void {
   }
 }
 
-export function useCoverQueryParams(): CoverQueryParams {
+export type CoverQueryParamsResult = CoverQueryParams & {
+  rejectedKeys: string[];
+};
+
+export function useCoverQueryParams(): CoverQueryParamsResult {
   const searchParams = useSearchParams();
 
   return useMemo(() => {
     warnUnknownKeys(searchParams);
-    return parseCoverQueryParams(searchParams);
+    const parsed = parseCoverQueryParams(searchParams) as CoverQueryParams & {
+      rejectedKeys?: string[];
+    };
+
+    return {
+      ...parsed,
+      rejectedKeys: parsed.rejectedKeys ?? [],
+    };
   }, [searchParams]);
 }

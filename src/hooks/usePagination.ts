@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export interface UsePaginationOptions {
   totalItems?: number;
@@ -42,6 +42,18 @@ export function usePagination({
     const lastValidIndex = pageCount - 1;
     return pageIndex > lastValidIndex ? lastValidIndex : pageIndex;
   }, [pageIndex, pageCount, resolvedTotal]);
+
+  // Keep the stored page index in sync with the clamped value so consumers
+  // never observe (or fetch) an out-of-range page after the total shrinks.
+  useEffect(() => {
+    if (!resolvedTotal) {
+      return;
+    }
+    const lastValidIndex = pageCount - 1;
+    setPageIndexState((current) =>
+      current > lastValidIndex ? lastValidIndex : current,
+    );
+  }, [resolvedTotal, pageCount, pageSize]);
 
   const setPageIndex = useCallback(
     (index: number) => {
