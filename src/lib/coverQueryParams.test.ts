@@ -46,6 +46,30 @@ describe("coverQueryParams", () => {
     expect(parsed.amount).toBe("5000");
   });
 
+  it("falls back to the default page and reports rejected keys for page=abc", () => {
+    const params = new URLSearchParams("page=abc");
+    const parsed = parseCoverQueryParams(params);
+
+    expect(parsed.page).toBe(1);
+    expect(parsed.rejectedKeys).toContain("page");
+  });
+
+  it("falls back to the default page and reports rejected keys for page=-1", () => {
+    const params = new URLSearchParams("page=-1");
+    const parsed = parseCoverQueryParams(params);
+
+    expect(parsed.page).toBe(1);
+    expect(parsed.rejectedKeys).toContain("page");
+  });
+
+  it("reports no rejected keys for a valid page param", () => {
+    const params = new URLSearchParams("page=2");
+    const parsed = parseCoverQueryParams(params);
+
+    expect(parsed.page).toBe(2);
+    expect(parsed.rejectedKeys).toEqual([]);
+  });
+
   it("serializes query params to a query string and round-trips cleanly", () => {
     const input = {
       type: 4,

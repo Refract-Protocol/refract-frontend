@@ -16,9 +16,9 @@ export interface CoverQueryParams {
   q?: string;
 }
 
-export const COVER_QUERY_KEYS = ["type", "amount", "duration", "flight"] as const;
-
-export type CoverQueryKey = (typeof COVER_QUERY_KEYS)[number];
+export interface ParsedCoverQueryParams extends CoverQueryParams {
+  rejectedKeys: CoverQueryKey[];
+}
 
 export interface ParseQueryParamsOptions {
   defaults?: CoverQueryParams;
@@ -27,25 +27,39 @@ export interface ParseQueryParamsOptions {
 export function parseCoverQueryParams(
   searchParams: ReadonlyURLSearchParams,
   options: ParseQueryParamsOptions = {}
-): CoverQueryParams {
-  const params: CoverQueryParams = { ...options.defaults };
+): ParsedCoverQueryParams {
+  const params: ParsedCoverQueryParams = {
+    ...options.defaults,
+    rejectedKeys: [],
+  };
 
   const page = searchParams.get("page");
   if (page !== null) {
-    const parsed = Number.parseInt(page, 10);
-    if (!Number.isNaN(parsed) && parsed > 0) {
+    const trimmed = page.trim();
+    const parsed = Number(trimmed);
+    if (trimmed !== "" && Number.isInteger(parsed) && parsed > 0) {
       params.page = parsed;
+    } else {
+      params.rejectedKeys.push("page");
     }
   }
 
   const type = searchParams.get("type");
   if (type !== null) {
-    params.type = type;
+    if (type.trim() !== "") {
+      params.type = type;
+    } else {
+      params.rejectedKeys.push("type");
+    }
   }
 
   const sort = searchParams.get("sort");
   if (sort !== null) {
-    params.sort = sort;
+    if (sort.trim() !== "") {
+      params.sort = sort;
+    } else {
+      params.rejectedKeys.push("sort");
+    }
   }
 
   const q = searchParams.get("q");
@@ -69,7 +83,9 @@ export function getUnknownCoverQueryKeys(
   return unknown;
 }
 
-export function serializeCoverQueryParams(params: CoverQueryParams): string {
+export function serializeCoverQueryParams(
+  params: CoverQueryParams | ParsedCoverQueryParams
+): string {
   const search = new URLSearchParams();
 
   if (params.page !== undefined) {
