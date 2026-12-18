@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CommandItem, STATIC_COMMANDS, searchCommands, wrapIndex } from "@/lib/commands";
+import { CommandItem, STATIC_COMMANDS, wrapIndex } from "@/lib/commands";
+import { buildSearchIndex, searchIndex } from "@/lib/fuzzySearch";
 
 export function CommandPalette() {
   const router = useRouter();
@@ -12,9 +13,14 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
+  const searchIndexData = useMemo(() => {
+    if (!isOpen) return buildSearchIndex([]);
+    return buildSearchIndex(STATIC_COMMANDS);
+  }, [isOpen]);
+
   const results = useMemo(() => {
-    return searchCommands(query, STATIC_COMMANDS);
-  }, [query]);
+    return searchIndex(query, searchIndexData);
+  }, [query, searchIndexData]);
 
   // Reset selection index when results change
   useEffect(() => {
