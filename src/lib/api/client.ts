@@ -51,24 +51,38 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       },
     });
   } catch (cause) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
     throw new ApiError(
-      `Network request to ${url} failed`,
+      `Network request to ${url} failed: ${detail}`,
       { code: 'NETWORK_ERROR', cause },
     );
   }
-}
 
   if (!response.ok) {
     let message = `Request to ${url} failed with status ${response.status}`;
     let code: string | undefined;
+    let bodySnippet: string | undefined;
     try {
-      const body = await response.json();
-      if (body && typeof body === 'object') {
-        if (typeof body.message === 'string') message = body.message;
-        if (typeof body.code === 'string') code = body.code;
+      const rawBody = await response.text();
+      if (rawBody) {
+        bodySnippet = rawBody.slice(0, 200);
+      }
+      try {
+        const body = JSON.parse(rawBody);
+        if (body && typeof body === 'object') {
+          if (typeof body.message === 'string') message = body.message;
+          if (typeof body.code === 'string') code = body.code;
+        }
+      } catch {
+        // Body is not JSON; fall back to the raw snippet below.
       }
     } catch {
-      // Ignore body parse failures; keep the human-readable default message.
+      // Ignore body read failures; keep the human-readable default message.
+    }
+    if (bodySnippet && !message.includes(bodySnippet)) {
+      message = `${message} (body: ${bodySnippet})`;
+    } else if (!bodySnippet && response.statusText) {
+      message = `${message} (${response.statusText})`;
     }
     throw new ApiError(message, { status: response.status, code });
   }

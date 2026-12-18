@@ -17,12 +17,20 @@ export interface RealtimeConnectionStatusProps {
   client?: typeof realtimeClient;
 }
 
-type DisplayState = "connected" | "connecting" | "reconnecting" | "degraded" | "error" | "rest-only";
+type DisplayState =
+  | "connected"
+  | "connecting"
+  | "reconnecting"
+  | "degraded"
+  | "error"
+  | "disconnected"
+  | "rest-only";
 
 function toDisplayState(health: RealtimeHealth, circuit: CircuitState): DisplayState {
   if (circuit === "open") return "rest-only";
   if (health === "healthy") return "connected";
   if (health === "degraded") return "degraded";
+  if (health === "disconnected") return "disconnected";
   return "error";
 }
 
@@ -32,6 +40,7 @@ const LABEL: Record<DisplayState, string> = {
   reconnecting: "Reconnecting",
   degraded: "Degraded",
   error: "Disconnected",
+  disconnected: "Stream stopped",
   "rest-only": "REST only",
 };
 
@@ -41,6 +50,7 @@ const DOT_CLASS: Record<DisplayState, string> = {
   reconnecting: "bg-pm-amber animate-pulse",
   degraded: "bg-pm-amber",
   error: "bg-pm-red",
+  disconnected: "bg-pm-red",
   "rest-only": "bg-pm-violet",
 };
 
@@ -50,6 +60,7 @@ const TEXT_CLASS: Record<DisplayState, string> = {
   reconnecting: "text-pm-amber",
   degraded: "text-pm-amber",
   error: "text-pm-red",
+  disconnected: "text-pm-red",
   "rest-only": "text-pm-violet",
 };
 
@@ -77,6 +88,11 @@ export function RealtimeConnectionStatus({
   const display = toDisplayState(health, circuit);
   const dot = DOT_CLASS[display];
   const text = TEXT_CLASS[display];
+  const canRetry = display === "disconnected";
+
+  const handleRetry = () => {
+    client.connect?.();
+  };
 
   return (
     <div
@@ -89,6 +105,16 @@ export function RealtimeConnectionStatus({
         aria-hidden="true"
       />
       <span className={`text-xs font-medium ${text}`}>{LABEL[display]}</span>
+      {canRetry && (
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="ml-1 rounded border border-pm-red/40 px-1.5 py-0.5 text-xs font-medium text-pm-red hover:bg-pm-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-pm-red"
+          aria-label="Retry realtime connection"
+        >
+          Retry
+        </button>
+      )}
     </div>
   );
 }

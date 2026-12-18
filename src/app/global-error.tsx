@@ -18,7 +18,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     // Report even when the message is empty so Sentry still captures the error.
-    Sentry.captureException(error, { tags: { boundary: "global-error" } });
+    Sentry.captureException(error);
   }, [error]);
 
   const message = error?.message?.trim() ? error.message : FALLBACK_MESSAGE;
@@ -132,7 +132,7 @@ export default function GlobalError({
             <button
               type="button"
               className="ge-btn"
-              onClick={() => reset()}
+              onClick={reset}
               style={{
                 background: t.accent,
                 color: t.accentForeground,
@@ -144,7 +144,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              Reload
+              Try again
             </button>
             <a
               href="/"

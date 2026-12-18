@@ -11,12 +11,24 @@ export type DroppedPolicy = {
   reason: "insufficient_balance";
 };
 
+export type BatchCheckoutItemOutcome =
+  | {
+      policy: BatchCheckoutPolicy;
+      status: "succeeded";
+    }
+  | {
+      policy: BatchCheckoutPolicy;
+      status: "failed";
+      error: unknown;
+    };
+
 export type BatchCheckoutResult = {
   affordable: BatchCheckoutPolicy[];
   dropped: DroppedPolicy[];
   totalPremium: number;
   affordablePremium: number;
   balance: number;
+  outcomes: BatchCheckoutItemOutcome[];
 };
 
 /**
@@ -46,7 +58,46 @@ export function batchCheckout(
     }
   }
 
-  return { affordable, dropped, totalPremium, affordablePremium, balance };
+  return {
+    affordable,
+    dropped,
+    totalPremium,
+    affordablePremium,
+    balance,
+    outcomes: [],
+  };
+}
+
+/**
+ * Submits each affordable policy independently so a single failure does not
+ * discard the results of policies that already succeeded.
+ *
+ * Returns the pre-flight result augmented with a per-item outcome list. The
+ * `affordable`/`dropped`/premium fields keep their existing meaning so callers
+ * on the success path are unaffected.
+ */
+export async function submitBatchCheckout(
+  policies: BatchCheckoutPolicy[],
+  balance: number,
+  submit: (policy: BatchCheckoutPolicy) => Promise<unknown>,
+): Promise<BatchCheckoutResult> {
+  const preflight = batchCheckout(policies, balance);
+
+  const settled = await Promise.allSettled(
+    preflight.affordable.map((policy) => submit(policy)),
+  );
+
+  const outcomes: BatchCheckoutItemOutcome[] = preflight.affordable.map(
+    (policy, index) => {
+      const result = settled[index];
+      if (result.status === "fulfilled") {
+        return { policy, status: "succeeded" };
+      }
+      return { policy, status: "failed", error: result.reason };
+    },
+  );
+
+  return { ...preflight, outcomes };
 }
 
 export type { PendingPolicy };
