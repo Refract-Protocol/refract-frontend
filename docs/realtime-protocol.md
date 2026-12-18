@@ -5,6 +5,23 @@ This document describes the wire format used by the realtime transports in
 The machine-readable contract is [`docs/realtime.schema.json`](./realtime.schema.json);
 where this prose and the schema disagree, the schema wins.
 
+## Source of truth
+
+[`docs/realtime.schema.json`](./realtime.schema.json) is the authoritative contract for
+both the realtime wire format and the TypeScript types derived from it. The types
+consumed by `src/lib/domain/realtime.ts` are generated from the schema by
+`scripts/gen-realtime-types.mjs`; do not hand-edit the generated files.
+
+Regenerate the types after changing the schema:
+
+```bash
+node scripts/gen-realtime-types.mjs --force
+```
+
+CI runs `node scripts/gen-realtime-types.mjs --check` to verify the committed types
+match the schema. If a schema field is intentionally not represented in the generated
+types, annotate it in the schema rather than editing the output.
+
 ## Envelope
 
 Every message is a flat JSON object. There is no nested `{ type, payload }` wrapper —

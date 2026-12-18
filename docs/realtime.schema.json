@@ -105,7 +105,10 @@
                 "account": { "type": "string", "pattern": "^G[A-Z2-7]{55}$" },
                 "kind": { "type": "string" },
                 "title": { "type": "string" },
-                "body": { "type": "string" }
+                "body": {
+                  "type": "string",
+                  "description": "Optional free-form body. Intentionally excluded from the generated TypeScript types (scripts/gen-realtime-types.mjs) because the UI renders a localized title instead; consumers may still read it at runtime."
+                }
               },
               "additionalProperties": true
             }
@@ -148,7 +151,11 @@
                 "code": { "type": "string" },
                 "message": { "type": "string" },
                 "recoverable": { "type": "boolean" },
-                "retryAfterMs": { "type": "integer", "minimum": 0 }
+                "retryAfterMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Optional retry hint. Intentionally excluded from the generated TypeScript types (scripts/gen-realtime-types.mjs) because reconnect backoff is owned by the client transport; consumers may still read it at runtime."
+                }
               },
               "additionalProperties": true
             }

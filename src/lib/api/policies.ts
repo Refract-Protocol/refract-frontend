@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiRequest, isApiError } from "./client";
 import type { ApiSchemas } from "./generated";
 
 /**

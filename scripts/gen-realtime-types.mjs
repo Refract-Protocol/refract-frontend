@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = process.cwd();
-const specPath = resolve(root, process.env.REALTIME_OPENAPI_SPEC ?? "openapi/refract-api.yaml");
+const specPath = resolve(root, process.env.REALTIME_OPENAPI_SPEC ?? "docs/realtime.schema.json");
 const outPath = resolve(root, "src/lib/realtime/generated/schemas.ts");
 const indexPath = resolve(root, "src/lib/realtime/generated/index.ts");
 const check = process.argv.includes("--check");
@@ -29,6 +29,13 @@ if (
 )
   throw new Error("Invalid OpenAPI document: expected OpenAPI 3 and components.schemas");
 const wanted = ["OracleReading", "ClaimRecord", "PoolStats", "RealtimeEnvelope"];
+// Fields present in docs/realtime.schema.json that are intentionally NOT
+// emitted into the generated TypeScript types. Each entry must document why.
+// (Issue #651: the schema is the source of truth; anything omitted here is a
+// deliberate, reviewed decision rather than a generator bug.)
+const EXCLUDED_FIELDS = {
+  // Example: "OracleReading": new Set(["internalDebug"]),
+};
 const schemas = {};
 for (const name of wanted) {
   const start = spec.indexOf(`    ${name}:`);
@@ -53,6 +60,7 @@ for (const name of wanted) {
     const line = lines[i];
     const field = line.match(/^        ([A-Za-z][\w]*):(?:\s*\{\s*(.*?)\s*\})?\s*$/);
     if (!field) continue;
+    if (EXCLUDED_FIELDS[name]?.has(field[1])) continue;
     let descriptor = field[2] ?? "";
     if (!descriptor) {
       const nested = lines.slice(i + 1, i + 5).join(" ");
