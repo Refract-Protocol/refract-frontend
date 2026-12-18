@@ -265,7 +265,7 @@ export function TabPanels({
   ...rest
 }: TabPanelsProps & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={className} {...rest}>
+    <div role="tabpanel" tabIndex={0} className={className} {...rest}>
       {children}
     </div>
   );

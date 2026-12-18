@@ -5,6 +5,14 @@ import { fetchClaimStats } from "@/lib/api/claims";
 import { FIXTURE_POOL_STATS } from "@/lib/fixtures/poolStats";
 import { FIXTURE_CLAIM_STATS } from "@/lib/fixtures/claimStats";
 import { useRealtimeResource } from "@/lib/realtime/useRealtimeResource";
+import { getCached, setCached } from "@/lib/api/requestCache";
+
+/**
+ * Stable, shared cache key for the combined protocol stats request. All
+ * callers of `useProtocolStats` (and the per-field hooks) resolve to this key
+ * so duplicate mounts dedupe through the shared request cache.
+ */
+export const PROTOCOL_STATS_QUERY_KEY = "protocol.stats";
 
 export interface ProtocolStats {
   tvl: string;
@@ -41,12 +49,16 @@ export function selectProtocolStat<K extends ProtocolStatKey>(
 
 export function useProtocolStats() {
   const fetcher = useCallback(async (signal: AbortSignal): Promise<ProtocolStats> => {
-    const [pool, claims] = await Promise.all([fetchPoolStats(signal), fetchClaimStats(signal)]);
-    return {
-      tvl: pool.totalUsdc,
-      activePolicies: claims.activePolicies,
-      cumulativePayouts: claims.totalPayout,
-    };
+    return getCached(PROTOCOL_STATS_QUERY_KEY, async () => {
+      const [pool, claims] = await Promise.all([fetchPoolStats(signal), fetchClaimStats(signal)]);
+      const stats: ProtocolStats = {
+        tvl: pool.totalUsdc,
+        activePolicies: claims.activePolicies,
+        cumulativePayouts: claims.totalPayout,
+      };
+      setCached(PROTOCOL_STATS_QUERY_KEY, stats);
+      return stats;
+    });
   }, []);
   const fixture = useCallback(
     (): ProtocolStats => ({
@@ -57,7 +69,7 @@ export function useProtocolStats() {
     []
   );
   const resource = useRealtimeResource<ProtocolStats>({
-    topic: "protocol.stats",
+    topic: PROTOCOL_STATS_QUERY_KEY,
     flag: "realtime-protocol-stats",
     fetcher,
     fixture,

@@ -7,6 +7,8 @@ import {
   type DashboardSectionId,
   type DashboardSectionLayout,
 } from "@/hooks/useDashboardLayout";
+import { useProtocolStats } from "@/hooks/useProtocolStats";
+import { StatCardSkeletonGrid } from "@/components/ui/StatCardSkeletonGrid";
 
 const SECTION_TITLES: Record<DashboardSectionId, string> = {
   summary: "Summary",
@@ -146,6 +148,7 @@ const DashboardSection = memo(function DashboardSection({
 export function DashboardSections({ layout, sections, onMove, onToggleHidden }: DashboardSectionsProps) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
+  const { data: stats, isLoading: statsLoading } = useProtocolStats();
 
   const handleDragStart = (index: number) => setDragIndex(index);
   const handleDragEnd = () => {
@@ -161,6 +164,7 @@ export function DashboardSections({ layout, sections, onMove, onToggleHidden }: 
 
   return (
     <div className="flex flex-col">
+      {statsLoading && <StatCardSkeletonGrid />}
       {layout.map((item, index) => (
         <DashboardSection
           key={item.id}
