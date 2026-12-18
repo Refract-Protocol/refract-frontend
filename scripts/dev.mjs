@@ -9,6 +9,23 @@
  */
 import { createServer } from "node:net";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const envLocalPath = resolve(repoRoot, ".env.local");
+
+if (!existsSync(envLocalPath)) {
+  console.error(
+    `\x1b[31m✖  Missing .env.local at ${envLocalPath}\x1b[0m\n\n` +
+    `This project needs a local environment file before the dev server can start.\n` +
+    `Create it from the template by running:\n\n` +
+    `    cp .env.example .env.local\n\n` +
+    `Then run \`npm run dev\` again. See CONTRIBUTING.md for details.\n`
+  );
+  process.exit(1);
+}
 
 const portArg = process.argv.indexOf("--port");
 const port = portArg !== -1 ? Number(process.argv[portArg + 1]) : 3000;

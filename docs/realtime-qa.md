@@ -21,3 +21,7 @@ node scripts/mock-realtime-server.mjs --verbose
 ```
 
 Then open `/dev/realtime` with `?realtime=mock` (and `&realtimeEndpoint=ws%3A%2F%2Flocalhost%3A8787` if the default port differs) to see exactly what the client sends. Without `--verbose` the server stays quiet.
+
+## Fake socket for realtime tests
+
+When writing realtime tests, import the fake socket from `src/lib/realtime/testing/fakeSocket` (also re-exported from `src/lib/realtime/testing/index.ts`). The legacy path `src/lib/realtime/dev/fakeSocket` is a thin re-export of the testing module and should not be used for new tests.
