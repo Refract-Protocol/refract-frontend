@@ -4,6 +4,15 @@ export interface FuzzyMatch<T> {
   matches: number[];
 }
 
+export interface FuzzySearchIndexEntry<T> {
+  item: T;
+  text: string;
+}
+
+export interface FuzzySearchIndex<T> {
+  entries: FuzzySearchIndexEntry<T>[];
+}
+
 /**
  * Escape regex metacharacters so a raw user query can be safely embedded in a
  * RegExp pattern. Without this, queries like `(` or `[` throw a SyntaxError.
@@ -26,23 +35,37 @@ function buildPattern(query: string): RegExp {
  */
 export const FUZZY_SEARCH_DEBOUNCE_MS = 200;
 
-/** Filters and ranks items by the best fuzzy score across their searchable fields. */
-export function fuzzySearch<T>(
+/**
+ * Precompute the searchable text for each item once so repeated searches
+ * (e.g. on every keystroke) don't re-normalise the whole list.
+ */
+export function buildFuzzySearchIndex<T>(
   items: T[],
-  query: string,
   getText: (item: T) => string,
+): FuzzySearchIndex<T> {
+  return {
+    entries: items.map((item) => ({
+      item,
+      text: getText(item).trim().toLowerCase(),
+    })),
+  };
+}
+
+/** Filters and ranks a prebuilt index by the best fuzzy score. */
+export function fuzzySearchIndexed<T>(
+  index: FuzzySearchIndex<T>,
+  query: string,
 ): FuzzyMatch<T>[] {
   const trimmed = query.trim();
 
   if (trimmed.length === 0) {
-    return items.map((item) => ({ item, score: 0, matches: [] }));
+    return index.entries.map(({ item }) => ({ item, score: 0, matches: [] }));
   }
 
   const pattern = buildPattern(trimmed);
   const results: FuzzyMatch<T>[] = [];
 
-  for (const item of items) {
-    const text = getText(item);
+  for (const { item, text } of index.entries) {
     const match = pattern.exec(text);
     if (!match) continue;
 
@@ -58,4 +81,13 @@ export function fuzzySearch<T>(
 
   results.sort((a, b) => a.score - b.score);
   return results;
+}
+
+/** Filters and ranks items by the best fuzzy score across their searchable fields. */
+export function fuzzySearch<T>(
+  items: T[],
+  query: string,
+  getText: (item: T) => string,
+): FuzzyMatch<T>[] {
+  return fuzzySearchIndexed(buildFuzzySearchIndex(items, getText), query);
 }
