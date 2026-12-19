@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { realtimeClient, type FrameMeta, type RealtimeClient } from "@/lib/realtime/client";
 import type { Interest, Topic, TopicName, TopicPayloads } from "@/lib/realtime/contract";
 import type { RealtimeError } from "@/lib/realtime/errors";
+import { validateRealtimePreferenceTopic } from "@/hooks/useRealtimePreference";
 
 export interface UseRealtimeTopicOptions<T = unknown> {
   /** Skip subscribing (e.g. no wallet connected for an account-scoped topic). */
@@ -45,11 +46,11 @@ export function useRealtimeTopic<T extends TopicName>(
   options?: UseRealtimeTopicOptions<TopicPayloads[T]>
 ): void;
 export function useRealtimeTopic<T = unknown>(
-  topic: string,
+  topic: TopicName,
   options?: UseRealtimeTopicOptions<T>
 ): RealtimeTopicState<T>;
 export function useRealtimeTopic<T = unknown>(
-  topic: string,
+  topic: TopicName,
   arg2?: ((payload: any, meta: FrameMeta) => void) | UseRealtimeTopicOptions<T>,
   arg3?: UseRealtimeTopicOptions<any>
 ): RealtimeTopicState<T> | void {
@@ -57,6 +58,8 @@ export function useRealtimeTopic<T = unknown>(
   const onFrame = isCallbackOverload ? arg2 : undefined;
   const options: UseRealtimeTopicOptions<T> = (isCallbackOverload ? arg3 : arg2) ?? {};
   const { enabled = true, account, client = realtimeClient } = options;
+
+  validateRealtimePreferenceTopic(topic);
 
   const handlerRef = useRef(onFrame);
   handlerRef.current = onFrame;
