@@ -32,9 +32,10 @@ if (!free) {
 }
 
 const args = ["dev", ...process.argv.slice(2)];
-const child = spawn("next", args, { stdio: "inherit", shell: true });
+const child = spawn("next", args, { stdio: ["inherit", "pipe", "inherit"], shell: true });
 let startupOutput = "";
 child.stdout?.on("data", (chunk) => {
+  process.stdout.write(chunk);
   startupOutput += chunk.toString();
   const ready = startupOutput.match(/(?:Local|Network):\s+(https?:\/\/[^\s]+)/);
   if (ready) {
