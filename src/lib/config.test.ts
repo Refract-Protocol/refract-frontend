@@ -23,4 +23,13 @@ describe('config', () => {
       (realtime as { timeout: number }).timeout = 0;
     }).toThrow();
   });
+
+  it('keeps the existing readable fields while blocking nested API mutations', () => {
+    expect(config.api.baseUrl).toBe('/api');
+    expect(config.api.timeout).toBe(30_000);
+    expect(() => {
+      (config.api as { timeout: number }).timeout = 1;
+    }).toThrow();
+    expect(config.api.timeout).toBe(30_000);
+  });
 });
