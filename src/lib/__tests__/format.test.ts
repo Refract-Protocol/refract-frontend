@@ -19,7 +19,9 @@ import {
   formatUsd,
   formatCompactUsd,
   formatRelativeTime,
+  formatAmount,
 } from "../format";
+import { usePreferencesStore } from "../store/preferencesStore";
 import { USDC } from "../assets";
 
 // ---------------------------------------------------------------------------
@@ -234,6 +236,23 @@ describe("round-trip invariants", () => {
 // ---------------------------------------------------------------------------
 
 describe("formatUsd", () => {
+  it("uses the selected locale consistently for currency and compact currency", () => {
+    const previousLocale = usePreferencesStore.getState().locale;
+    usePreferencesStore.getState().setLocale("de-DE");
+    try {
+      expect(formatUsd(1234.5)).toBe("1.234,50 $");
+      expect(formatCompactUsd(1234.5)).toBe("1,2 Mio. $");
+    } finally {
+      usePreferencesStore.getState().setLocale(previousLocale);
+    }
+  });
+
+  it("keeps shared currency precision at two digits unless overridden", () => {
+    expect(formatUsd(12.3)).toBe("$12.30");
+    expect(formatUsd(12.345, { minimumFractionDigits: 0, maximumFractionDigits: 1 })).toBe("$12.3");
+    expect(formatAmount(12.3)).toBe("12.3000000");
+  });
+
   it("formats a round number as USD", () => {
     expect(formatUsd(5000)).toBe("$5,000.00");
   });
