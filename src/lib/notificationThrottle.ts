@@ -16,7 +16,7 @@ export function notificationThrottle<TArgs extends unknown[]>(
   fn: (...args: TArgs) => void,
   wait: number
 ): ThrottledFn<TArgs> {
-  let lastCallTime = 0;
+  let lastCallTime: number | undefined;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pendingArgs: TArgs | null = null;
 
@@ -27,7 +27,7 @@ export function notificationThrottle<TArgs extends unknown[]>(
 
   const throttled = ((...args: TArgs) => {
     const now = Date.now();
-    const remaining = wait - (now - lastCallTime);
+    const remaining = lastCallTime === undefined ? 0 : wait - (now - lastCallTime);
 
     if (remaining <= 0 || remaining > wait) {
       if (timer) {

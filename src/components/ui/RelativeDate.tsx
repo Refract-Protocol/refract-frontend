@@ -3,6 +3,7 @@
 import { useServerRelativeTime } from "@/hooks/useServerRelativeTime";
 
 const JUST_NOW_THRESHOLD_MS = 5_000;
+const FUTURE_SKEW_THRESHOLD_MS = 60_000;
 
 const formatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
@@ -18,6 +19,10 @@ const DIVISIONS: { amount: number; unit: Intl.RelativeTimeFormatUnit }[] = [
 
 function formatRelative(target: number, now: number): string {
   const deltaMs = target - now;
+
+  if (deltaMs > 0 && deltaMs < FUTURE_SKEW_THRESHOLD_MS) {
+    return "just now";
+  }
 
   if (Math.abs(deltaMs) < JUST_NOW_THRESHOLD_MS) {
     return "just now";
