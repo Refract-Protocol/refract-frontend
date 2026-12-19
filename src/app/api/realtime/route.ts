@@ -84,11 +84,22 @@ export async function GET(req: NextRequest): Promise<Response> {
       duplex: "half",
       signal: req.signal,
     });
-  } catch {
-    return jsonError(502, "realtime_upstream_error");
+  } catch (error) {
+    const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    const status = timeout ? 504 : 500;
+    return new Response(JSON.stringify({ error: timeout ? "realtime_upstream_timeout" : "realtime_upstream_error", topic, message: timeout ? "Realtime upstream timed out" : "Realtime upstream request failed" }), {
+      status,
+      headers: { "content-type": "application/json", "cache-control": "no-store" },
+    });
   }
 
   if (!upstream.ok || !upstream.body) {
+    if (upstream.status >= 400 && upstream.status < 500) {
+      return new Response(JSON.stringify({ error: "realtime_upstream_error", topic, message: "Realtime upstream rejected the request" }), {
+        status: upstream.status,
+        headers: { "content-type": "application/json", "cache-control": "no-store" },
+      });
+    }
     return jsonError(502, "realtime_upstream_error");
   }
 
