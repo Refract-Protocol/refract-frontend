@@ -4,6 +4,17 @@ import { parseEnv } from "../env";
 const CID = "C" + "A".repeat(55);
 
 describe("parseEnv", () => {
+  it("treats whitespace-only optional values as unset", () => {
+    const env = parseEnv({
+      NEXT_PUBLIC_API_BASE_URL: "   ",
+      NEXT_PUBLIC_REALTIME_URL: "\t",
+      NEXT_PUBLIC_POOL_CONTRACT_ID: "  ",
+    });
+    expect(env.NEXT_PUBLIC_API_BASE_URL).toBeUndefined();
+    expect(env.NEXT_PUBLIC_REALTIME_URL).toBeUndefined();
+    expect(env.NEXT_PUBLIC_POOL_CONTRACT_ID).toBeUndefined();
+  });
+
   it("applies the local-dev API default when unset or blank", () => {
     expect(parseEnv({}).NEXT_PUBLIC_API_URL).toBe("http://localhost:4001/api/v1");
     expect(parseEnv({ NEXT_PUBLIC_API_URL: "" }).NEXT_PUBLIC_API_URL).toBe(
