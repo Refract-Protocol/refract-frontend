@@ -32,7 +32,7 @@ async function fetchOracleStatus(signal: AbortSignal): Promise<OracleStatus> {
   };
 }
 
-export function useOracleStatus(): OracleStatus {
+export function useOracleStatus(enabled = true): OracleStatus {
   const [status, setStatus] = useState<OracleStatus>(INITIAL_STATUS);
   const visible = useDocumentVisibility();
   const controllerRef = useRef<AbortController | null>(null);
@@ -52,7 +52,7 @@ export function useOracleStatus(): OracleStatus {
   }, []);
 
   useEffect(() => {
-    if (!visible) {
+    if (!enabled || !visible) {
       controllerRef.current?.abort();
       return;
     }
@@ -65,7 +65,7 @@ export function useOracleStatus(): OracleStatus {
       window.clearInterval(id);
       controllerRef.current?.abort();
     };
-  }, [visible, poll]);
+  }, [visible, poll, enabled]);
 
   return status;
 }

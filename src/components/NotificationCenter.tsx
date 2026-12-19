@@ -28,7 +28,7 @@ export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const { notifications, unreadCount, markAsRead, markAllAsRead, isError, refetch } =
-    useNotifications();
+    useNotifications(isOpen);
   const groups = useMemo(() => groupNotifications(notifications), [notifications]);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
