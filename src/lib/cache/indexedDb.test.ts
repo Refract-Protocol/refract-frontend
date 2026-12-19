@@ -51,4 +51,25 @@ describe("indexedDb cache", () => {
     expect(await cacheGet("k")).toBeNull();
     vi.unstubAllGlobals();
   });
+
+  it("reports storage as unavailable after the first open failure and stays non-throwing", async () => {
+    vi.stubGlobal("indexedDB", { open: () => { throw new DOMException("Storage blocked", "SecurityError"); } });
+    resetCacheConnection();
+
+    expect(await cacheGet("k")).toBeNull();
+    await expect(cacheSet("k", "v")).resolves.toBeUndefined();
+    expect(await cacheGet("another-key")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("degrades to a cache miss and no-op when a write fails with quota exceeded", async () => {
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+
+    await expect(cacheSet("quota", "value")).resolves.toBeUndefined();
+    expect(await cacheGet("quota")).toBeNull();
+    put.mockRestore();
+    vi.unstubAllGlobals();
+  });
 });
