@@ -7,6 +7,7 @@ import { ApiUnreachableError } from "@/lib/api/client";
 import { readCoverageBounds } from "@/lib/stellar/rpc";
 import { fromStroops } from "@/lib/format";
 import { normaliseCoverageBounds } from "@/lib/coverQueryParams";
+import { FIXTURE_COVERAGE_TYPES } from "@/lib/fixtures/coverageTypes";
 import type { DataSource } from "@/lib/api/dataSource";
 
 interface CoverageBoundsState {
@@ -29,10 +30,9 @@ interface UseCoverageBoundsResult extends CoverageBoundsState {
 /**
  * The pool's actual min/max coverage (a single global bound across every
  * type — see fetchCoverageBounds): backend API first, then a direct Soroban
- * RPC read when the backend is unreachable. Deliberately no fixture tier:
- * there's no meaningful synthetic answer for "what can the pool currently
- * accept", so if both fail both bounds stay null and callers fall back to
- * the static per-type catalog alone.
+ * RPC read when the backend is unreachable. Invalid or unconfigured bounds
+ * use conservative fixture bounds so consumers never receive an inverted
+ * slider range.
  *
  * Query params `min`/`max` are validated via `normaliseCoverageBounds`:
  * non-numeric or negative values fall back to defaults, and an inverted
@@ -41,6 +41,10 @@ interface UseCoverageBoundsResult extends CoverageBoundsState {
  * state.
  */
 export function useCoverageBounds(): UseCoverageBoundsResult {
+  const fixtureBounds = {
+    minCoverage: 100,
+    maxCoverage: Math.max(...FIXTURE_COVERAGE_TYPES.map(({ maxCoverage }) => maxCoverage)),
+  };
   const [state, setState] = useState<CoverageBoundsState>({
     minCoverage: null,
     maxCoverage: null,
@@ -88,10 +92,17 @@ export function useCoverageBounds(): UseCoverageBoundsResult {
         dataSource = "chain";
       }
       if (controller.signal.aborted || !mountedRef.current) return;
-      const { minCoverage, maxCoverage } = bounds;
+      const minCoverage = bounds.minCoverage ? fromStroops(bounds.minCoverage) : null;
+      const maxCoverage = bounds.maxCoverage ? fromStroops(bounds.maxCoverage) : null;
+      if (minCoverage === null || maxCoverage === null || minCoverage >= maxCoverage) {
+        console.warn("Invalid coverage bounds received; using fixture bounds.", { minCoverage, maxCoverage });
+        setState({ ...fixtureBounds, dataSource });
+        setIsError(false);
+        return;
+      }
       setState({
-        minCoverage: minCoverage ? fromStroops(minCoverage) : null,
-        maxCoverage: maxCoverage ? fromStroops(maxCoverage) : null,
+        minCoverage,
+        maxCoverage,
         dataSource,
       });
       setIsError(false);
