@@ -35,7 +35,7 @@ export function fuzzySearch<T>(
   const trimmed = query.trim();
 
   if (trimmed.length === 0) {
-    return items.map((item) => ({ item, score: 0, matches: [] }));
+    return [];
   }
 
   const pattern = buildPattern(trimmed);
