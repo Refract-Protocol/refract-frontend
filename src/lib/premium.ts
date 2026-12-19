@@ -12,8 +12,8 @@ export function calculatePremium(
   baseRatePct: number,
   durationDays: number
 ): number {
-  const amount = typeof coverageAmount === "string" ? parseFloat(coverageAmount) || 0 : coverageAmount || 0;
-  if (amount <= 0 || baseRatePct <= 0 || durationDays <= 0) return 0;
+  const amount = typeof coverageAmount === "string" ? Number(coverageAmount) : coverageAmount;
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(baseRatePct) || baseRatePct <= 0 || !Number.isFinite(durationDays) || durationDays <= 0) return 0;
   const annualRate = baseRatePct / 100;
   return amount * annualRate * (durationDays / 365);
 }
