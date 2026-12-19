@@ -2,7 +2,8 @@
 
 ## 1. Breakpoint Definitions
 
-The breakpoints in effect are the Tailwind CSS v3 defaults, because `tailwind.config.ts` defines no `theme.screens`:
+`tailwind.config.ts` defines no `theme.screens` entries; its `theme` only extends
+colors. Therefore Tailwind CSS v3's default screens apply:
 
 | Token | Min Width | Target Devices / Form Factors | Primary Layout Strategy |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +13,8 @@ The breakpoints in effect are the Tailwind CSS v3 defaults, because `tailwind.co
 | **`xl`** | `1280px` | Large Displays | Centered container max `1200px` with generous side padding |
 | **`2xl`** | `1536px` | Extra-large displays | Centered container max `1200px` with generous side padding |
 
-Note: `base` and `xs` are not defined in `tailwind.config.ts`, so `xs:` classes currently generate no CSS.
+Note: `base` and `xs` are not defined in `tailwind.config.ts`, so `xs:` classes
+currently generate no CSS.
 
 ---
 
