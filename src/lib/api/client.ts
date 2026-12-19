@@ -61,8 +61,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) {
     let message = `Request to ${url} failed with status ${response.status}`;
     let code: string | undefined;
+    let bodyData: unknown;
     try {
       const body = await response.json();
+      bodyData = body;
       if (body && typeof body === 'object') {
         if (typeof body.message === 'string') message = body.message;
         if (typeof body.code === 'string') code = body.code;
@@ -70,7 +72,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     } catch {
       // Ignore body parse failures; keep the human-readable default message.
     }
-    throw new ApiError(message, { status: response.status, code });
+    throw new ApiError(message, { status: response.status, code, cause: bodyData });
   }
 
   if (response.status === 204) {
