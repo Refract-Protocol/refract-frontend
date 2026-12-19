@@ -46,6 +46,20 @@ describe("Modal – focus management (#505)", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("does not restore focus to a trigger removed before the modal unmounts", async () => {
+    const user = userEvent.setup();
+    render(<TestModal />);
+    const trigger = screen.getByRole("button", { name: "Open" });
+
+    await user.click(trigger);
+    trigger.remove();
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger.isConnected).toBe(false);
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
   it("restores focus to the trigger after programmatic close", async () => {
     const user = userEvent.setup();
     render(<TestModal />);
