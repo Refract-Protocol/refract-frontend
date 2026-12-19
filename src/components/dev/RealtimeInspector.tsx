@@ -141,6 +141,13 @@ export function RealtimeInspector() {
   }, []);
 
   const snapshot = useMemo(() => messages.slice(), [messages]);
+  const decodedPayloads = useMemo(
+    () => messages.map((message) => ({
+      ...message,
+      displayPayload: safeStringify(view === 'merged' ? message.merged ?? message.payload : message.payload),
+    })),
+    [messages, view],
+  );
 
   if (!isDev()) return null;
 
@@ -223,7 +230,7 @@ export function RealtimeInspector() {
           {snapshot.length === 0 ? (
             <div style={{ opacity: 0.6 }}>No messages yet.</div>
           ) : (
-            snapshot.map((msg) => (
+            decodedPayloads.map((msg) => (
               <div key={msg.id} style={{ borderBottom: '1px solid #222', padding: '4px 0' }}>
                 <div>
                   <strong>{msg.direction === 'in' ? '←' : '→'}</strong> {msg.topic}
@@ -231,7 +238,7 @@ export function RealtimeInspector() {
                   <span style={{ opacity: 0.6 }}>{formatTimestamp(msg.timestamp)}</span>
                 </div>
                 <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                  {safeStringify(view === 'merged' ? msg.merged ?? msg.payload : msg.payload)}
+                  {msg.displayPayload}
                 </pre>
               </div>
             ))
