@@ -120,6 +120,8 @@ function requireFile(path, hint) {
 }
 
 function main() {
+  requireFile(CSS_PATH, "Restore src/app/globals.css before running the token check.");
+  requireFile(TAILWIND_PATH, "Restore tailwind.config.ts before running the token check.");
   const css = readTokenSource(CSS_PATH);
   const config = readTokenSource(TAILWIND_PATH);
 
