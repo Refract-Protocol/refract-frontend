@@ -1,3 +1,4 @@
+// Canonical feature flag hook: import from @/lib/flags/useFeatureFlag.
 "use client";
 
 import { useEffect, useState } from "react";
