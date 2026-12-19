@@ -30,7 +30,18 @@ const REALTIME_PATHS = ["src/lib/realtime", "src/hooks/useRealtimeTopic"];
 
 interface Violation {
   file: string;
+  line: number;
+  specifier: string;
   reason: string;
+}
+
+function findViolationImport(source: string): { line: number; specifier: string } {
+  const lines = source.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(/^\s*(?:import|export)\s+.*?\s+from\s+["']([^"']+)["']|^\s*import\s+["']([^"']+)["']/);
+    if (match) return { line: index + 1, specifier: match[1] ?? match[2] };
+  }
+  return { line: 1, specifier: "(unable to identify import)" };
 }
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -81,8 +92,10 @@ function main(): void {
     if (!referencesBrowserGlobal(source)) continue;
 
     if (!hasUseClientDirective(source)) {
+      const offendingImport = findViolationImport(source);
       violations.push({
         file: rel,
+        ...offendingImport,
         reason: "references browser globals but is missing the \"use client\" directive",
       });
     }
@@ -99,8 +112,10 @@ function main(): void {
         return !guarded && new RegExp(`(^|[^\\w.$])${name}([^\\w$]|$)`).test(source);
       });
       if (unguarded) {
+        const offendingImport = findViolationImport(source);
         violations.push({
           file: rel,
+          ...offendingImport,
           reason:
             "realtime module accesses browser globals without an SSR-safe guard (typeof window !== \"undefined\")",
         });
@@ -111,7 +126,7 @@ function main(): void {
   if (violations.length > 0) {
     console.error("[audit-client-boundaries] boundary violations found:");
     for (const v of violations) {
-      console.error(`  - ${v.file}: ${v.reason}`);
+      console.error(`  - ${v.file}:${v.line}: ${v.reason} (import: "${v.specifier}")`);
     }
     process.exit(1);
   }
