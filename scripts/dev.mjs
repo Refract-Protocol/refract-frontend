@@ -11,7 +11,7 @@ import { createServer } from "node:net";
 import { spawn } from "node:child_process";
 
 const portArg = process.argv.indexOf("--port");
-const port = portArg !== -1 ? Number(process.argv[portArg + 1]) : 3000;
+const port = portArg !== -1 ? Number(process.argv[portArg + 1]) : Number(process.env.PORT ?? 3000);
 
 function isPortFree(p) {
   return new Promise((resolve) => {
@@ -33,4 +33,14 @@ if (!free) {
 
 const args = ["dev", ...process.argv.slice(2)];
 const child = spawn("next", args, { stdio: "inherit", shell: true });
+let startupOutput = "";
+child.stdout?.on("data", (chunk) => {
+  startupOutput += chunk.toString();
+  const ready = startupOutput.match(/(?:Local|Network):\s+(https?:\/\/[^\s]+)/);
+  if (ready) {
+    console.log(`App: ${ready[1]}`);
+    console.log(`Dev routes: ${ready[1]}/dev/realtime, ${ready[1]}/dev/ui`);
+    startupOutput = "";
+  }
+});
 child.on("exit", (code) => process.exit(code ?? 0));
