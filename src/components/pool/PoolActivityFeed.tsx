@@ -20,7 +20,7 @@ const STATUS_COPY: Partial<Record<RealtimeStatus, string>> = {
 
 const POOL_SHARE_DECIMALS = 7;
 
-export function PoolActivityFeed() {
+function PoolActivityFeedComponent() {
   const { feed, presence, status } = usePoolActivity();
   const notice = STATUS_COPY[status];
 
