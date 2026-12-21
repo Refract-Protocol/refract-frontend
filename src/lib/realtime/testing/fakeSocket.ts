@@ -12,7 +12,7 @@ import type { WebSocketLike } from "../client";
 
 type Listener = (event: any) => void;
 
-/** In-memory WebSocket stand-in for realtime tests. */
+/** In-memory WebSocket stand-in for unit tests — do not use in the dev inspector. */
 export class FakeSocket implements WebSocketLike {
   readyState = 0;
   readonly sent: Record<string, unknown>[] = [];
