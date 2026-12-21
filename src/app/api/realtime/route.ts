@@ -84,11 +84,17 @@ export async function GET(req: NextRequest): Promise<Response> {
       duplex: "half",
       signal: req.signal,
     });
-  } catch {
+  } catch (err) {
+    console.error("[realtime] upstream fetch failed:", err);
     return jsonError(502, "realtime_upstream_error");
   }
 
   if (!upstream.ok || !upstream.body) {
+    console.error(
+      "[realtime] upstream returned a non-ok response:",
+      upstream.status,
+      upstream.statusText,
+    );
     return jsonError(502, "realtime_upstream_error");
   }
 
