@@ -153,13 +153,18 @@ function main() {
       console.error(`  - ${error}`);
     }
     console.error(
+      `\nFiles checked:\n  ${CSS_PATH}\n  ${TAILWIND_PATH}`,
+    );
+    console.error(
       "\nMake globals.css the single source of truth and reference tokens via var(--pm-*) in tailwind.config.ts.",
     );
     process.exit(1);
   }
 
   console.log(
-    `tokens:check passed (${cssTokens.size} CSS tokens, ${tailwindTokens.size} Tailwind tokens).`,
+    `tokens:check passed — ${cssTokens.size} CSS tokens, ${tailwindTokens.size} Tailwind tokens checked.\n` +
+    `  Token source:  ${CSS_PATH}\n` +
+    `  Tailwind config: ${TAILWIND_PATH}`,
   );
 }
 
