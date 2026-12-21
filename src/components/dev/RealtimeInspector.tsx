@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { realtimeClient } from '@/lib/realtime/client';
+import { onDecodeError } from '@/lib/realtime/decodeErrors';
 import { useRealtimeHealth } from '@/hooks/useRealtimeHealth';
 import { getCacheStats } from '@/lib/api/requestCache';
 
@@ -22,7 +23,19 @@ export interface RealtimeStateTransition {
   at: number;
 }
 
+export interface RealtimeDecodeFailure {
+  id: string;
+  /** Topic named in the envelope, or 'unknown' when the envelope itself was malformed. */
+  topic: string;
+  /** Sequence number from the frame envelope (`seq` field per realtime-protocol.md). */
+  sequence: number | null;
+  timestamp: number;
+  /** Human-readable decode failure reason. The raw payload is never included. */
+  reason: string;
+}
+
 const MAX_LOG_LENGTH = 100;
+const MAX_DECODE_FAILURES = 50;
 const MAX_STATE_HISTORY = 20;
 const MAX_PAYLOAD_CHARS = 500;
 const STATS_POLL_MS = 1000;
@@ -77,9 +90,21 @@ function appendTransition(
     : merged;
 }
 
+function appendFailure(
+  prev: RealtimeDecodeFailure[],
+  next: RealtimeDecodeFailure,
+): RealtimeDecodeFailure[] {
+  const merged = [...prev, next];
+  return merged.length > MAX_DECODE_FAILURES
+    ? merged.slice(merged.length - MAX_DECODE_FAILURES)
+    : merged;
+}
+
 export function RealtimeInspector() {
   const [messages, setMessages] = useState<RealtimeInspectorMessage[]>([]);
-  const [view, setView] = useState<'raw' | 'merged'>('raw');
+  const [stateHistory, setStateHistory] = useState<RealtimeStateTransition[]>([]);
+  const [decodeFailures, setDecodeFailures] = useState<RealtimeDecodeFailure[]>([]);
+  const [view, setView] = useState<'raw' | 'merged' | 'errors'>('raw');
   const [open, setOpen] = useState(false);
   const [cacheStats, setCacheStats] = useState(() => getCacheStats());
   const counterRef = useRef(0);
@@ -121,6 +146,26 @@ export function RealtimeInspector() {
       setMessages((prev) => appendBounded(prev, entry));
     };
 
+    /**
+     * Subscribe to decode failure events emitted by the realtime client.
+     * Only topic + seq are reported — the raw payload is never forwarded
+     * (may contain wallet addresses per src/lib/monitoring/scrub.ts).
+     */
+    const unsubErr = onDecodeError((event) => {
+      counterRef.current += 1;
+      const failure: RealtimeDecodeFailure = {
+        id: `err-${Date.now()}-${counterRef.current}`,
+        topic: event.topic,
+        sequence: event.seq,
+        timestamp: Date.now(),
+        reason: event.reason,
+      };
+      setDecodeFailures((prev) => appendFailure(prev, failure));
+      console.warn(
+        `[RealtimeInspector] decode failure on topic "${event.topic}"${event.seq !== null ? ` seq=${event.seq}` : ''}: ${event.reason}`,
+      );
+    });
+
     const onIn = handle('in');
     const onOut = handle('out');
     const unsubIn = client.on('message', onIn);
@@ -131,6 +176,7 @@ export function RealtimeInspector() {
       else client.off?.('message', onIn);
       if (typeof unsubOut === 'function') unsubOut();
       else client.off?.('send', onOut);
+      unsubErr();
     };
   }, []);
 
@@ -183,6 +229,14 @@ export function RealtimeInspector() {
           <button type="button" onClick={() => setView('merged')} disabled={view === 'merged'}>
             Merged
           </button>
+          <button
+            type="button"
+            onClick={() => setView('errors')}
+            disabled={view === 'errors'}
+            style={decodeFailures.length > 0 ? { color: '#f87171' } : undefined}
+          >
+            Errors{decodeFailures.length > 0 ? ` (${decodeFailures.length})` : ''}
+          </button>
           <button type="button" onClick={() => setOpen((v) => !v)}>
             {open ? 'Hide' : 'Show'}
           </button>
@@ -220,7 +274,28 @@ export function RealtimeInspector() {
               ))
             )}
           </div>
-          {snapshot.length === 0 ? (
+          {view === 'errors' ? (
+            <div data-testid="realtime-inspector-decode-failures">
+              <div style={{ opacity: 0.6, marginBottom: 4 }}>Decode failures</div>
+              {decodeFailures.length === 0 ? (
+                <div style={{ opacity: 0.6 }}>No decode failures.</div>
+              ) : (
+                decodeFailures.map((f) => (
+                  <div
+                    key={f.id}
+                    style={{ borderBottom: '1px solid #222', padding: '4px 0', color: '#f87171' }}
+                  >
+                    <div>
+                      <strong>✗</strong> {f.topic}
+                      {f.sequence !== null ? ` seq=${f.sequence}` : ''}{' '}
+                      <span style={{ opacity: 0.6 }}>{formatTimestamp(f.timestamp)}</span>
+                    </div>
+                    <div style={{ opacity: 0.8 }}>{f.reason}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : snapshot.length === 0 ? (
             <div style={{ opacity: 0.6 }}>No messages yet.</div>
           ) : (
             snapshot.map((msg) => (
