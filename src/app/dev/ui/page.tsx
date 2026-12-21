@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SliderDemo } from "./SliderDemo";
 import { ComboboxDemo } from "./ComboboxDemo";
+import { ToastDemo } from "./ToastDemo";
 import { env } from "@/lib/env";
 
 /**
@@ -216,6 +217,17 @@ const groups: { title: string; specs: Spec[] }[] = [
   { title: "Input", specs: inputSpecs },
   { title: "Combobox", specs: comboboxSpecs },
   { title: "Slider", specs: sliderSpecs },
+  {
+    title: "Toast",
+    specs: [
+      {
+        name: "Toast / all tones",
+        props: "tone duration",
+        snippet: `toast({ title: "Info toast", tone: "neutral" })`,
+        render: () => <ToastDemo />,
+      },
+    ],
+  },
   { title: "Card", specs: cardSpecs },
   { title: "Skeleton", specs: skeletonSpecs },
   { title: "Container", specs: containerSpecs },
