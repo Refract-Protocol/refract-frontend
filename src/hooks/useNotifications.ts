@@ -10,14 +10,26 @@ import { useLockupStatus } from "./useLockupStatus";
 import { useOracleStatus } from "./useOracleStatus";
 import { useAdaptivePolling } from "./useAdaptivePolling";
 import { deriveNotifications, type RefractNotification } from "@/lib/notifications";
+import { useQuery } from "@tanstack/react-query";
+import { fetchNotifications, fetchUnreadNotificationCount } from "@/lib/api/notifications";
 
 const STORAGE_KEY = "refract_read_notifications_v1";
 
-export function useNotifications() {
+export function useNotifications(options: boolean | { enabled?: boolean } = false) {
+  const isOpen = typeof options === "boolean" ? options : options.enabled === true;
   const wallet = useWallet();
   const address = wallet.status === "connected" ? wallet.address : null;
+  const unreadQuery = useQuery({
+    queryKey: ["notificationUnreadCount"],
+    queryFn: ({ signal }) => fetchUnreadNotificationCount(signal),
+  });
+  const historyQuery = useQuery({
+    queryKey: ["notificationHistory"],
+    queryFn: ({ signal }) => fetchNotifications(signal),
+    enabled: isOpen,
+  });
 
-  const { data: policies, isLoading: policiesLoading, isError: policiesError, refetch: refetchPolicies } = useHolderPolicies(address);
+  const { data: policies, isError: policiesError, refetch: refetchPolicies } = useHolderPolicies(address);
   const claims = useClaims(address, policies);
   const { lockupExpiresAt } = useLockupStatus(address);
   const { data: oracleReadings } = useOracleStatus();
@@ -88,13 +100,15 @@ export function useNotifications() {
     });
     return mergeNotifications(
       pushed.map((n) => ({ ...n, read: readIds.has(n.id) })),
-      derived
+      derived,
+      historyQuery.data ?? []
     );
-  }, [policies, claims, lockupExpiresAt, oracleReadings, readIds, pushed, now]);
+  }, [policies, claims, lockupExpiresAt, oracleReadings, readIds, pushed, now, historyQuery.data]);
 
   const unreadCount = useMemo(() => {
+    if (typeof unreadQuery.data === "number") return unreadQuery.data;
     return notifications.filter((n) => !n.read).length;
-  }, [notifications]);
+  }, [unreadQuery.data, notifications]);
 
   const markAsRead = (id: string) => {
     const updated = new Set(readIds);
@@ -117,8 +131,8 @@ export function useNotifications() {
   return {
     notifications,
     unreadCount,
-    isLoading: policiesLoading,
-    isError: policiesError,
+    isLoading: isOpen ? historyQuery.isLoading : false,
+    isError: isOpen ? historyQuery.isError : policiesError,
     refetch,
     markAsRead,
     markAllAsRead,

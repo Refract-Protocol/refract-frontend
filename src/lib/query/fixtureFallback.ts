@@ -33,7 +33,7 @@ interface FallbackOptions<T> {
  */
 export async function queryFnWithFixtureFallback<T>(
   fetcher: () => Promise<T>,
-  fixture: () => T,
+  fixture: () => T | Promise<T>,
   { signal, fallbackOnAnyError = false, isEmpty, errorMessage = "Failed to load data" }: FallbackOptions<T> = {}
 ): Promise<FixtureResult<T>> {
   const fallbackEnabled = env.useFixtureFallback && env.isProduction === false;
@@ -43,14 +43,14 @@ export async function queryFnWithFixtureFallback<T>(
     if (isEmpty?.(data)) {
       if (!fallbackEnabled) return { data, isFixture: false, error: null };
       console.error("[fixture-fallback] Empty response, substituting fixture data");
-      return { data: fixture(), isFixture: true, error: null };
+      return { data: await fixture(), isFixture: true, error: null };
     }
     return { data, isFixture: false, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;
     if (fallbackEnabled && (fallbackOnAnyError || err instanceof ApiUnreachableError)) {
       console.error("[fixture-fallback] Query failed, substituting fixture data:", err);
-      return { data: fixture(), isFixture: true, error: null };
+      return { data: await fixture(), isFixture: true, error: null };
     }
     return { data: null, isFixture: false, error: err instanceof Error ? err.message : errorMessage };
   }

@@ -72,6 +72,42 @@ function resolveLocale(): string {
   }
 }
 
+const numberFormatterCache = new Map<string, Intl.NumberFormat>();
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function stableOptionKey(options: object): string {
+  return Object.keys(options)
+    .sort()
+    .map((key) => {
+      const value = (options as Record<string, unknown>)[key];
+      return `${JSON.stringify(key)}:${JSON.stringify(value)}`;
+    })
+    .join(",");
+}
+
+function getNumberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${JSON.stringify(locale)}|${stableOptionKey(options)}`;
+  let formatter = numberFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, options);
+    numberFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+function getDateFormatter(
+  locale: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  const key = `${JSON.stringify(locale)}|${stableOptionKey(options)}`;
+  let formatter = dateFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    dateFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 /**
  * Format an asset amount for display.
  *
@@ -90,13 +126,15 @@ export function formatAmount(value: number, decimals?: number): string {
 }
 
 export function formatUsd(value: number, opts: Intl.NumberFormatOptions = {}): string {
-  return value.toLocaleString(resolveLocale(), {
+  const locale = resolveLocale();
+  const options: Intl.NumberFormatOptions = {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
     ...opts,
-  });
+  };
+  return getNumberFormatter(locale, options).format(value);
 }
 
 /**
@@ -105,12 +143,13 @@ export function formatUsd(value: number, opts: Intl.NumberFormatOptions = {}): s
  */
 export function formatCompactUsd(value: number): string {
   if (Math.abs(value) < 1000) return formatUsd(value);
-  return value.toLocaleString(resolveLocale(), {
+  const locale = resolveLocale();
+  return getNumberFormatter(locale, {
     style: "currency",
     currency: "USD",
     notation: "compact",
     maximumFractionDigits: 1,
-  });
+  }).format(value);
 }
 
 type TimeInput = number | string | Date;
@@ -255,25 +294,28 @@ export function formatStellarAmount(
   decimals: number = USDC_DECIMALS
 ): string {
   const human = fromStroops(stroops, decimals);
-  return human.toLocaleString(resolveLocale(), {
+  const locale = resolveLocale();
+  return getNumberFormatter(locale, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
     useGrouping: false,
-  });
+  }).format(human);
 }
 
 /** "Oct 5, 2026" — the short date used for expiry and unlock displays. */
 export function formatShortDate(timestampMs: number): string {
-  return new Date(timestampMs).toLocaleDateString("en-US", {
+  return getDateFormatter("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
-  });
+  }).format(new Date(timestampMs));
 }
 
 /** Full-precision local date/time, used as a countdown's `title` and screen-reader text. */
 export function formatFullDateTime(timestampMs: number): string {
-  return new Date(timestampMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
+  return getDateFormatter("en-US", { dateStyle: "long", timeStyle: "short" }).format(
+    new Date(timestampMs)
+  );
 }
 
 /**
