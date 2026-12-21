@@ -6,6 +6,7 @@ import { Container } from "@/components/ui/Container";
 import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SliderDemo } from "./SliderDemo";
+import { ComboboxDemo } from "./ComboboxDemo";
 import { env } from "@/lib/env";
 
 /**
@@ -174,10 +175,46 @@ const sliderSpecs: Spec[] = [
   },
 ];
 
+const comboboxSpecs: Spec[] = [
+  {
+    name: "Combobox / filterable",
+    props: "label filterable",
+    snippet: `<Combobox label="Coverage type" options={opts} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" placeholder="Search…" filterable />
+    ),
+  },
+  {
+    name: "Combobox / non-filterable",
+    props: "filterable={false}",
+    snippet: `<Combobox label="Coverage type" filterable={false} options={opts} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" placeholder="Select…" filterable={false} />
+    ),
+  },
+  {
+    name: "Combobox / with disabled option",
+    props: "option.disabled",
+    snippet: `<Combobox label="Coverage type" options={[...{ disabled: true }]} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" placeholder="Search…" withDisabledOption />
+    ),
+  },
+  {
+    name: "Combobox / disabled",
+    props: "disabled",
+    snippet: `<Combobox label="Coverage type" disabled options={opts} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" disabled />
+    ),
+  },
+];
+
 const groups: { title: string; specs: Spec[] }[] = [
   { title: "Button", specs: buttonSpecs },
   { title: "Badge", specs: badgeSpecs },
   { title: "Input", specs: inputSpecs },
+  { title: "Combobox", specs: comboboxSpecs },
   { title: "Slider", specs: sliderSpecs },
   { title: "Card", specs: cardSpecs },
   { title: "Skeleton", specs: skeletonSpecs },
