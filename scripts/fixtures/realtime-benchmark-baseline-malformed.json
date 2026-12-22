@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "scenario": "malformed fixture — budgets object is present but required numeric fields are missing",
+  "budgets": {
+    "medianCommitDurationMs": "not-a-number",
+    "p95CommitDurationMs": null
+  }
+}

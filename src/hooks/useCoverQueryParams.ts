@@ -3,6 +3,7 @@ import { useSearchParams } from 'next/navigation';
 import {
   COVER_QUERY_KEYS,
   parseCoverQueryParams,
+  DEFAULT_PAGE_SIZE,
   type CoverQueryParams,
 } from '@/lib/coverQueryParams';
 
@@ -32,6 +33,14 @@ export function useCoverQueryParams(): CoverQueryParams {
 
   return useMemo(() => {
     warnUnknownKeys(searchParams);
-    return parseCoverQueryParams(searchParams);
+    const parsed = parseCoverQueryParams(searchParams);
+    // Ensure pageSize always has a defined value: use the parsed value when
+    // present (parseCoverQueryParams already rejects non-positive values and
+    // falls back to DEFAULT_PAGE_SIZE for them), or fall back to the default
+    // when the parameter is absent entirely.
+    return {
+      ...parsed,
+      pageSize: parsed.pageSize ?? DEFAULT_PAGE_SIZE,
+    };
   }, [searchParams]);
 }
