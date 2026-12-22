@@ -80,6 +80,8 @@ fails fast with a message naming the variable and what was expected. Read env th
 | `npm start`         | Serve the production build |
 | `npm run lint`      | `next lint`                |
 | `npm run typecheck` | `tsc --noEmit`             |
+| `npm run realtime:benchmark` | Browser realtime benchmark against the 25 Hz oracle stream |
+| `npm run bench:realtime` | Decode benchmark regression check against the checked-in baseline |
 
 ## Monitoring
 
@@ -101,6 +103,8 @@ Run the deterministic mock server directly with `node scripts/mock-realtime-serv
 Scenario flags: `--seed=N --count=N --dropAfter=N --latencyMs=N --duplicate --reorder --unknown --authFail`, or the same as query params on the WebSocket URL.
 Playwright starts it on port 4010 automatically; point the app at it with `NEXT_PUBLIC_API_URL=http://127.0.0.1:4010/api/v1`
 and `NEXT_PUBLIC_FLAGS_OVERRIDE='{"realtime-enabled":true,"realtime-oracle":true}'`.
+
+Run `npm run realtime:benchmark` to measure disconnected and streaming realtime behavior across `/`, `/cover`, and `/provide`. The benchmark reports median and p95 commit duration, long tasks, and p98 event duration to `reports/realtime-benchmark.json`. Use `npm run bench:realtime` to compare a generated decode benchmark report against the checked-in regression baseline.
 
 ## Handsoff notes
 
