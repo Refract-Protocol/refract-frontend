@@ -5,7 +5,25 @@
  * Connects to the realtime endpoint, waits for a heartbeat, and emits a named
  * alert on any transport failure. Exits non-zero when any transport failure
  * occurs so it can be used as a CI gate.
+ *
+ * The canary also reads public/realtime-control.json before connecting. If
+ * that file is absent the canary exits non-zero immediately and prints the
+ * resolved path to stderr, following the same pattern as api-check-drift.mjs.
  */
+
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+
+const CONTROL_FILE = resolve(
+  new URL("../public/realtime-control.json", import.meta.url).pathname,
+);
+
+if (!existsSync(CONTROL_FILE)) {
+  process.stderr.write(
+    `[canary] ERROR: control file not found: ${CONTROL_FILE}\n`,
+  );
+  process.exit(1);
+}
 
 const ENDPOINT = process.env.REALTIME_CANARY_ENDPOINT ?? "ws://localhost:8787";
 const HEARTBEAT_TIMEOUT_MS = Number(

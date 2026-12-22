@@ -6,6 +6,14 @@
 
 Flags are read from the same cached `/flags.json` in every tab, so tabs converge within `FLAGS_CACHE_TTL_MS` (5 min). Turning a topic off calls `realtimeClient.setFlags(...)`: the topic is unsubscribed on the wire and each subscriber's `onDisabled` fires so its hook falls back to REST — never a live subscription rendering nothing.
 
+## Canary gate
+
+`scripts/realtime-canary.ts` is the CI gate for each rollout stage. It reads
+`public/realtime-control.json` before attempting a WebSocket connection. **If
+that file is absent the canary exits non-zero immediately** and prints the
+resolved path to stderr, so a missing control file is a hard failure rather
+than a silent pass.
+
 ## Stages
 
 | Stage | Audience | Advance when (over ≥ 24h) |

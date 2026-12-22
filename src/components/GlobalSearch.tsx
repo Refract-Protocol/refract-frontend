@@ -118,18 +118,19 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         aria-label="Search"
         className="w-full max-w-[520px] overflow-hidden rounded-xl border border-pm-border bg-pm-bg shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={onKeyDown}
       >
         <input
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKeyDown}
           placeholder={address ? "Search policies, claims, coverage types…" : "Search coverage types…"}
           className="w-full border-b border-pm-border bg-transparent px-4 py-3.5 text-sm text-pm-text outline-none placeholder:text-pm-text/35"
           role="combobox"
           aria-expanded={flat.length > 0}
           aria-controls="global-search-results"
           aria-activedescendant={flat[active] ? `search-${flat[active].key}` : undefined}
+          aria-autocomplete="list"
         />
         <div id="global-search-results" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
           {debouncedQuery.trim() && flat.length === 0 && <p className="px-3 py-6 text-center text-sm text-pm-text/45">No matches</p>}
