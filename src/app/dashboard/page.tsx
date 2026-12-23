@@ -10,9 +10,9 @@ import { useClaims } from "@/hooks/useClaims";
 import { formatUsd, fromStroops } from "@/lib/format";
 import { stellarExpertTxUrl } from "@/lib/stellar";
 import {
-  buildPolicyHistoryCsv,
   buildPolicyHistoryJson,
   downloadTextFile,
+  exportPolicyHistoryCsv,
 } from "@/lib/export/exportPolicyHistory";
 import type { Policy } from "@/lib/api/policies";
 import type { ClaimRecord } from "@/lib/api/claims";
@@ -40,6 +40,7 @@ export default function DashboardPage() {
   const policiesById = normalizePolicies(policies ?? []);
   const claimsByPolicyId = normalizeClaims(claims);
   const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
 
   const summary = policies
     ? {
@@ -59,14 +60,17 @@ export default function DashboardPage() {
   function handleExport(format: "csv" | "json") {
     if (!policies) return;
     setExporting(true);
+    setExportMessage(null);
     try {
       const stamp = new Date().toISOString().slice(0, 10);
       if (format === "csv") {
-        downloadTextFile(
-          `policy-history-${stamp}.csv`,
-          buildPolicyHistoryCsv({ address: address ?? "", policies, claims }),
-          "text/csv;charset=utf-8"
+        const result = exportPolicyHistoryCsv(
+          { address: address ?? "", policies, claims },
+          `policy-history-${stamp}.csv`
         );
+        if (!result.exported) {
+          setExportMessage("No policy or claim history to export.");
+        }
       } else {
         downloadTextFile(
           `policy-history-${stamp}.json`,
@@ -101,23 +105,30 @@ export default function DashboardPage() {
               )}
             </div>
             {canExport && (
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleExport("csv")}
-                  disabled={exporting}
-                >
-                  Download CSV
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleExport("json")}
-                  disabled={exporting}
-                >
-                  Download JSON
-                </Button>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleExport("csv")}
+                    disabled={exporting}
+                  >
+                    Download CSV
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleExport("json")}
+                    disabled={exporting}
+                  >
+                    Download JSON
+                  </Button>
+                </div>
+                {exportMessage && (
+                  <p role="status" className="text-xs text-pm-text/55">
+                    {exportMessage}
+                  </p>
+                )}
               </div>
             )}
             {isStale && (
