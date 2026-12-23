@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Card } from "./Card";
 import { useAriaLive } from "./AriaLiveProvider";
 
@@ -113,19 +113,6 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<SortState | null>(null);
   const { announce } = useAriaLive();
-  const isFirstRender = useRef(true);
-
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    if (sort) {
-      const column = columns.find((c) => c.key === sort.key);
-      const dir = sort.direction === "asc" ? "ascending" : "descending";
-      announce(`Sorted by ${column?.header ?? sort.key}, ${dir}`);
-    }
-  }, [sort, columns, announce]);
 
   const sortedRows = useMemo(() => {
     if (!sort) return rows;
@@ -234,6 +221,41 @@ export function DataTable<T>({
 
       {/* Mobile: stacked cards */}
       <div className="space-y-3 md:hidden">
+        {/* Sort controls for mobile — sortable columns are plain <th> in the hidden
+            desktop table, so expose them as buttons here for keyboard / AT users. */}
+        {columns.some((c) => c.sortable) && (
+          <div
+            role="group"
+            aria-label="Sort options"
+            className="flex flex-wrap gap-2 pb-1"
+          >
+            {columns
+              .filter((c) => c.sortable)
+              .map((column) => {
+                const active = sort?.key === column.key;
+                const direction = active ? sort!.direction : null;
+                return (
+                  <button
+                    key={column.key}
+                    type="button"
+                    onClick={() => toggleSort(column)}
+                    aria-pressed={active}
+                    aria-label={`Sort by ${column.header}${active ? `, currently ${direction === "asc" ? "ascending" : "descending"}` : ""}`}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-slate-400 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 aria-pressed:border-slate-400 aria-pressed:bg-slate-100"
+                  >
+                    {column.header}
+                    <span aria-hidden="true">
+                      {active
+                        ? direction === "asc"
+                          ? "\u2191"
+                          : "\u2193"
+                        : "\u2195"}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+        )}
         {sortedRows.map((row, index) => (
           <Card key={rowKey(row, index)} className="p-4">
             <dl className="space-y-2">

@@ -416,6 +416,7 @@ export class RealtimeClient {
     this.breadcrumb({ event: "connecting", level: "info", data: { attempt: this.attempt, epoch } });
     realtimeTracer.onConnectAttempt(wsUrl, this.attempt);
     frameRecorder.recordLifecycle("connect_attempt", { wsUrl, attempt: this.attempt });
+    this.health.recordConnectAttempt();
 
     let socket: WebSocketLike;
     try {
@@ -437,6 +438,7 @@ export class RealtimeClient {
       this.attempt = 0;
       this.retriesExhaustedReported = false;
       this.health.setConnection("healthy");
+      this.health.recordConnected("websocket");
       this.breadcrumb({ event: "open", level: "info", data: { epoch } });
       realtimeTracer.onOpen(wsUrl);
       frameRecorder.recordLifecycle("open", { wsUrl });
@@ -452,6 +454,7 @@ export class RealtimeClient {
       if (this.socket !== socket) return;
       this.socket = null;
       this.topicState.clear();
+      this.health.recordDisconnected();
       realtimeTracer.onClose(wsUrl);
       frameRecorder.recordLifecycle("close", { wsUrl });
       this.breadcrumb({

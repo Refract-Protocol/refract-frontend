@@ -12,7 +12,25 @@ export type RealtimeTransport = "websocket" | "polling" | "long-polling" | "unkn
 export interface RealtimeHealthSnapshot {
   status: RealtimeStatus;
   transport: RealtimeTransport;
+  /**
+   * Total number of connection attempts made since the client was created (or
+   * last reset). Incremented on every call to `open()`, including the initial
+   * attempt, so a value of 1 means the client has tried exactly once.
+   */
   attemptCount: number;
+  /**
+   * Timestamp (ms since epoch) of the most recent successful `open` event, or
+   * `null` if the socket has never connected. Use this together with
+   * `sessionUptimeMs` to measure how long each transport session stayed open.
+   */
+  connectedAt: number | null;
+  /**
+   * Milliseconds the current (or most recent) transport session has been open.
+   * Updated each time `recordConnected` is called and cleared back to `null`
+   * when the socket closes. Reading it after a close therefore gives the
+   * duration of the last completed session.
+   */
+  sessionUptimeMs: number | null;
   lastMessageAt: number | null;
   lastMessageAgeMs: number | null;
   lastError: string | null;
@@ -54,6 +72,8 @@ function createInitialSnapshot(): RealtimeHealthSnapshot {
     status: RealtimeStatus.Idle,
     transport: "unknown",
     attemptCount: 0,
+    connectedAt: null,
+    sessionUptimeMs: null,
     lastMessageAt: null,
     lastMessageAgeMs: null,
     lastError: null,
@@ -150,6 +170,30 @@ export class RealtimeHealthStore implements HealthSource {
 
   recordConnectAttempt(): void {
     const snapshot = this.update({ attemptCount: this.snapshot.attemptCount + 1 });
+    this.emit({ type: "status", snapshot });
+  }
+
+  /**
+   * Call when the transport `open` event fires. Records the wall-clock time
+   * the session started so `sessionUptimeMs` can be computed on demand.
+   */
+  recordConnected(transport?: RealtimeTransport): void {
+    const snapshot = this.update({
+      connectedAt: Date.now(),
+      sessionUptimeMs: 0,
+      ...(transport ? { transport } : {}),
+    });
+    this.emit({ type: "status", snapshot });
+  }
+
+  /**
+   * Call when the transport closes. Stamps the final `sessionUptimeMs` for
+   * the session that just ended and clears `connectedAt`.
+   */
+  recordDisconnected(): void {
+    const { connectedAt } = this.snapshot;
+    const sessionUptimeMs = connectedAt !== null ? Date.now() - connectedAt : null;
+    const snapshot = this.update({ connectedAt: null, sessionUptimeMs });
     this.emit({ type: "status", snapshot });
   }
 
