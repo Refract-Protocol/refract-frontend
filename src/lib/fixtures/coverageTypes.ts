@@ -66,3 +66,26 @@ export const FIXTURE_COVERAGE_TYPES: CoverageTypeInfo[] = [
     icon: "✈️",
   },
 ];
+
+export const DEFAULT_COVERAGE_TYPE_ID = FIXTURE_COVERAGE_TYPES[0]?.id ?? 0;
+
+/**
+ * Looks up a coverage type by id, rejecting empty strings, non-numeric values,
+ * and ids not present in the provided list.
+ */
+export function findCoverageTypeById(
+  id: number | string | null | undefined,
+  types: readonly CoverageTypeInfo[] = FIXTURE_COVERAGE_TYPES
+): CoverageTypeInfo | undefined {
+  if (id === null || id === undefined) return undefined;
+  let numericId: number;
+  if (typeof id === "number") {
+    numericId = id;
+  } else {
+    const trimmed = id.trim();
+    if (trimmed === "") return undefined;
+    numericId = Number(trimmed);
+  }
+  if (!Number.isInteger(numericId)) return undefined;
+  return types.find((item) => item.id === numericId);
+}

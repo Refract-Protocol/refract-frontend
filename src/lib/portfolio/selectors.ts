@@ -40,7 +40,7 @@ export function claimsByPolicyId(claims: ClaimRecord[]): Map<string, ClaimRecord
 export function policyStatus(
   policy: Policy,
   claims: ClaimRecord[] | Map<string, ClaimRecord[]>,
-  now: number = Date.now(),
+  now: number = Date.now()
 ): PolicyStatus {
   const policyClaims = claims instanceof Map ? claims.get(policy.id) : claims;
   if (policyClaims && policyClaims.length > 0) return "paid";
@@ -66,7 +66,7 @@ export interface PortfolioSummary {
 export function summarizePortfolio(
   policies: Policy[],
   claims: ClaimRecord[],
-  provenance: Provenance = "live",
+  provenance: Provenance = "live"
 ): PortfolioSummary {
   const index = claimsByPolicyId(claims);
   const now = Date.now();
@@ -85,5 +85,58 @@ export function summarizePortfolio(
     totalPolicies: policies.length,
     totalClaims: claims.length,
     provenance,
+  };
+}
+
+export interface RiskPosition {
+  balance?: number | string | null;
+  riskScore: number;
+}
+
+export interface PortfolioRiskResult {
+  weightedRiskScore: number;
+  totalBalance: number;
+  nonZeroPositions: number;
+}
+
+/**
+ * Computes the balance-weighted average risk score across positions, excluding
+ * any position with a zero, negative, missing, or non-finite balance.
+ * Returns a defined zeroed result when no non-zero positions exist.
+ */
+export function selectPortfolioRisk(
+  positions: readonly RiskPosition[] | null | undefined
+): PortfolioRiskResult {
+  if (!positions || positions.length === 0) {
+    return { weightedRiskScore: 0, totalBalance: 0, nonZeroPositions: 0 };
+  }
+
+  let totalBalance = 0;
+  let weightedSum = 0;
+  let nonZeroPositions = 0;
+
+  for (const position of positions) {
+    if (position.balance === null || position.balance === undefined || position.balance === "") {
+      continue;
+    }
+    const balance =
+      typeof position.balance === "number" ? position.balance : Number(position.balance);
+    if (!Number.isFinite(balance) || balance <= 0) {
+      continue;
+    }
+    const riskScore = Number.isFinite(position.riskScore) ? position.riskScore : 0;
+    totalBalance += balance;
+    weightedSum += balance * riskScore;
+    nonZeroPositions += 1;
+  }
+
+  if (totalBalance <= 0 || nonZeroPositions === 0) {
+    return { weightedRiskScore: 0, totalBalance: 0, nonZeroPositions: 0 };
+  }
+
+  return {
+    weightedRiskScore: weightedSum / totalBalance,
+    totalBalance,
+    nonZeroPositions,
   };
 }

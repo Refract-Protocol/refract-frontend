@@ -87,15 +87,17 @@ function claimRow(claim: ClaimRecord): string {
  * testable. Amounts are emitted in human-readable USD rather than raw
  * base-unit strings.
  */
-export function buildPolicyHistoryCsv(dataset: ExportDataset): string {
+export function buildPolicyHistoryCsv(dataset?: ExportDataset | null): string {
+  const policies = dataset?.policies ?? [];
+  const claims = dataset?.claims ?? [];
   const lines: string[] = [];
   lines.push("Policies");
   lines.push(toCsvRow(POLICY_HEADERS));
-  for (const policy of dataset.policies) lines.push(policyRow(policy));
+  for (const policy of policies) lines.push(policyRow(policy));
   lines.push("");
   lines.push("Claims");
   lines.push(toCsvRow(CLAIM_HEADERS));
-  for (const claim of dataset.claims) lines.push(claimRow(claim));
+  for (const claim of claims) lines.push(claimRow(claim));
   return lines.join("\r\n");
 }
 
@@ -104,21 +106,51 @@ export function buildPolicyHistoryCsv(dataset: ExportDataset): string {
  * holder. Amounts are emitted in human-readable USD alongside the raw
  * base-unit value so the export is self-describing. Pure function.
  */
-export function buildPolicyHistoryJson(dataset: ExportDataset): string {
+export function buildPolicyHistoryJson(dataset?: ExportDataset | null): string {
+  const policies = dataset?.policies ?? [];
+  const claims = dataset?.claims ?? [];
   const payload = {
-    address: dataset.address,
+    address: dataset?.address ?? "",
     exportedAt: new Date().toISOString(),
-    policies: dataset.policies.map((policy) => ({
+    policies: policies.map((policy) => ({
       ...policy,
       coverageAmountUsd: formatAmount(policy.coverageAmount),
       premiumUsd: formatAmount(policy.premium),
     })),
-    claims: dataset.claims.map((claim) => ({
+    claims: claims.map((claim) => ({
       ...claim,
       payoutUsd: formatAmount(claim.payout),
     })),
   };
   return JSON.stringify(payload, null, 2);
+}
+
+export interface ExportHistoryResult {
+  exported: boolean;
+  reason?: "empty";
+}
+
+/**
+ * Exports policy and claim history as CSV, skipping the download when both
+ * arrays are empty or the dataset is missing so callers can show an empty-state
+ * message instead of downloading a header-only file.
+ */
+export function exportPolicyHistoryCsv(
+  dataset?: ExportDataset | null,
+  filename?: string
+): ExportHistoryResult {
+  const policies = dataset?.policies ?? [];
+  const claims = dataset?.claims ?? [];
+  if (policies.length === 0 && claims.length === 0) {
+    return { exported: false, reason: "empty" };
+  }
+  const stamp = new Date().toISOString().slice(0, 10);
+  downloadTextFile(
+    filename ?? `policy-history-${stamp}.csv`,
+    buildPolicyHistoryCsv(dataset),
+    "text/csv;charset=utf-8"
+  );
+  return { exported: true };
 }
 
 /**
