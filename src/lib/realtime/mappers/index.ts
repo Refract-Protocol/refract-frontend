@@ -1,4 +1,9 @@
-import type { ClaimRecord, NotificationEvent, OracleReading } from "@/lib/domain/realtime";
+import type {
+  ClaimRecord,
+  NotificationEvent,
+  OracleReading,
+  RealtimeTopic,
+} from "@/lib/domain/realtime";
 import { REALTIME_TOPICS } from "../contract";
 
 export type MappingResult<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -103,21 +108,22 @@ export function mapNotificationUpdate(payload: unknown): MappingResult<Notificat
   };
 }
 
+type Mapper = (payload: unknown) => MappingResult<RealtimeDomainEvent["value"]>;
+
+const TOPIC_MAPPERS = {
+  [REALTIME_TOPICS.oracle]: mapOracleUpdate,
+  [REALTIME_TOPICS.claim]: mapClaimUpdate,
+  [REALTIME_TOPICS.notification]: mapNotificationUpdate,
+} satisfies Record<RealtimeTopic, Mapper>;
+
 export function mapRealtimeEvent(
   topic: string,
   payload: unknown
 ): MappingResult<RealtimeDomainEvent> {
-  if (topic === REALTIME_TOPICS.oracle) {
-    const result = mapOracleUpdate(payload);
-    return result.ok ? { ok: true, value: { topic, value: result.value } } : result;
-  }
-  if (topic === REALTIME_TOPICS.claim) {
-    const result = mapClaimUpdate(payload);
-    return result.ok ? { ok: true, value: { topic, value: result.value } } : result;
-  }
-  if (topic === REALTIME_TOPICS.notification) {
-    const result = mapNotificationUpdate(payload);
-    return result.ok ? { ok: true, value: { topic, value: result.value } } : result;
-  }
-  return failed(`unsupported realtime topic: ${topic}`);
+  const mapper = TOPIC_MAPPERS[topic as RealtimeTopic];
+  if (!mapper) return failed(`unsupported realtime topic: ${topic}`);
+  const result = mapper(payload);
+  return result.ok
+    ? { ok: true, value: { topic, value: result.value } as RealtimeDomainEvent }
+    : result;
 }
