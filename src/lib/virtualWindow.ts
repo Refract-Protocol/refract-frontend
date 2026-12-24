@@ -22,6 +22,20 @@ export function computeWindow(
 }
 
 /**
+ * Returns the cumulative top offsets for each row in a fixed-row-height list.
+ * The returned array has `count + 1` entries where `offsets[i]` is the top
+ * offset of row `i` and `offsets[count]` is the total height of the list.
+ */
+export function computeRowOffsets(count: number, rowHeight: number): number[] {
+  if (count <= 0 || rowHeight <= 0) return [0];
+  const offsets = new Array<number>(count + 1);
+  for (let i = 0; i <= count; i++) {
+    offsets[i] = i * rowHeight;
+  }
+  return offsets;
+}
+
+/**
  * Scrolls the container so the row at `index` is visible, keeping a small
  * margin above/below. Used to bring off-screen rows into view when keyboard
  * focus moves to them in a virtualized list.

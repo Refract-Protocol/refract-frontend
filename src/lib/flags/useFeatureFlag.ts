@@ -1,3 +1,4 @@
+// Canonical feature flag hook: import from @/lib/flags/useFeatureFlag.
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,11 +8,7 @@ import { DEFAULT_FLAGS, FLAGS_CACHE_TTL_MS, FLAGS_ENDPOINT, readLocalOverride, r
 let cache: { flags: Record<string, boolean>; fetchedAt: number } | null = null;
 let inflight: Promise<Record<string, boolean>> | null = null;
 
-async function loadFlags(): Promise<Record<string, boolean>> {
-  const override = readLocalOverride();
-  if (override) return { ...DEFAULT_FLAGS, ...override };
-
-  if (cache && Date.now() - cache.fetchedAt < FLAGS_CACHE_TTL_MS) return cache.flags;
+function fetchFlagsDocument(): Promise<Record<string, boolean>> {
   if (inflight) return inflight;
 
   inflight = fetch(FLAGS_ENDPOINT)
@@ -21,12 +18,26 @@ async function loadFlags(): Promise<Record<string, boolean>> {
       cache = { flags, fetchedAt: Date.now() };
       return flags;
     })
-    .catch(() => DEFAULT_FLAGS)
-    .finally(() => {
-      inflight = null;
-    });
+    .catch(() => DEFAULT_FLAGS);
 
   return inflight;
+}
+
+// Parse the flags document once at module load and share the result across
+// every hook invocation (a single fetch per page load).
+const flagsPromise: Promise<Record<string, boolean>> = (() => {
+  const override = readLocalOverride();
+  if (override) return Promise.resolve({ ...DEFAULT_FLAGS, ...override });
+  return fetchFlagsDocument();
+})();
+
+async function loadFlags(): Promise<Record<string, boolean>> {
+  const override = readLocalOverride();
+  if (override) return { ...DEFAULT_FLAGS, ...override };
+
+  if (cache && Date.now() - cache.fetchedAt < FLAGS_CACHE_TTL_MS) return cache.flags;
+
+  return flagsPromise;
 }
 
 /**

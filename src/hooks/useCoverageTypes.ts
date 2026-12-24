@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { fetchCoverageTypes, type CoverageTypeInfo } from "@/lib/api/policies";
-import { FIXTURE_COVERAGE_TYPES, findCoverageTypeById } from "@/lib/fixtures/coverageTypes";
 import { queryFnWithFixtureFallback } from "@/lib/query/fixtureFallback";
 
 interface CoverageTypesState {
@@ -30,7 +29,7 @@ export function useCoverageTypes(typeId?: number | string | null): CoverageTypes
     queryFn: ({ signal }) =>
       queryFnWithFixtureFallback(
         async () => (await fetchCoverageTypes(signal)).coverageTypes,
-        () => FIXTURE_COVERAGE_TYPES,
+        async () => (await import("@/lib/fixtures/coverageTypes")).FIXTURE_COVERAGE_TYPES,
         { signal, errorMessage: "Failed to load coverage types" }
       ),
   });

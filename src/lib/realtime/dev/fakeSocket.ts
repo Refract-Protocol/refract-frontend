@@ -1,29 +1,44 @@
 /**
- * In-process fake WebSocket for tests and local tooling.
+* Thin re-export of the canonical fake socket implementation.
+ * In-process fake WebSocket for the dev inspector and local tooling.
  *
  * DEV/TEST ONLY. Nothing under src/lib/realtime/dev may be imported by
  * production code: ESLint blocks the import and
  * scripts/check-realtime-bundle.mjs fails the build if the marker below shows
  * up in `.next/static`.
+ *
+ * The canonical implementation lives in `src/lib/realtime/testing/fakeSocket.ts`.
+ * This module exists only to preserve the historical `dev/fakeSocket` import
+ * path and its `FakeWebSocket` export name.
+ * For unit tests use `FakeSocket` / `fakeSocketFactory` from
+ * `@/lib/realtime/testing/fakeSocket` instead.
  */
+
+export {
+  REALTIME_DEV_ONLY_MARKER,
+  FakeSocket,
+  FakeSocket as FakeWebSocket,
+  fakeSocketFactory,
+} from "../testing/fakeSocket";
 
 export const REALTIME_DEV_ONLY_MARKER = "__REFRACT_REALTIME_DEV_ONLY__";
 
 type Listener = (event: { data?: unknown }) => void;
 
-export class FakeWebSocket {
+/** Fake WebSocket for the dev inspector — use in the dev overlay only, not in unit tests. */
+export class devFakeSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static readonly CLOSING = 2;
   static readonly CLOSED = 3;
 
   /** Every socket constructed, newest last. */
-  static instances: FakeWebSocket[] = [];
+  static instances: devFakeSocket[] = [];
   /** Extensions header the fake "server" will accept on the next `open()`. */
   static nextExtensions = "";
 
   readonly marker = REALTIME_DEV_ONLY_MARKER;
-  readyState = FakeWebSocket.CONNECTING;
+  readyState = devFakeSocket.CONNECTING;
   extensions = "";
   binaryType: "blob" | "arraybuffer" = "blob";
   /** Frames the client sent, parsed. */
@@ -33,20 +48,20 @@ export class FakeWebSocket {
   constructor(
     readonly url: string,
     readonly protocols?: string | string[],
-    readonly options?: unknown
+    readonly options?: unknown,
   ) {
-    FakeWebSocket.instances.push(this);
+    devFakeSocket.instances.push(this);
   }
 
-  static latest(): FakeWebSocket {
-    const s = FakeWebSocket.instances[FakeWebSocket.instances.length - 1];
-    if (!s) throw new Error("No FakeWebSocket has been constructed");
+  static latest(): devFakeSocket {
+    const s = devFakeSocket.instances[devFakeSocket.instances.length - 1];
+    if (!s) throw new Error("No devFakeSocket has been constructed");
     return s;
   }
 
   static reset(): void {
-    FakeWebSocket.instances = [];
-    FakeWebSocket.nextExtensions = "";
+    devFakeSocket.instances = [];
+    devFakeSocket.nextExtensions = "";
   }
 
   addEventListener(type: string, listener: Listener): void {
@@ -63,17 +78,17 @@ export class FakeWebSocket {
   }
 
   close(): void {
-    if (this.readyState === FakeWebSocket.CLOSED) return;
-    this.readyState = FakeWebSocket.CLOSED;
+    if (this.readyState === devFakeSocket.CLOSED) return;
+    this.readyState = devFakeSocket.CLOSED;
     this.emit("close", {});
   }
 
   // --- "server" side --------------------------------------------------------
 
   /** Completes the handshake, optionally accepting extensions. */
-  open(extensions = FakeWebSocket.nextExtensions): void {
+  open(extensions = devFakeSocket.nextExtensions): void {
     this.extensions = extensions;
-    this.readyState = FakeWebSocket.OPEN;
+    this.readyState = devFakeSocket.OPEN;
     this.emit("open", {});
   }
 
@@ -91,3 +106,9 @@ export class FakeWebSocket {
     this.listeners.get(type)?.forEach((l) => l(event));
   }
 }
+
+/**
+ * @deprecated Import `devFakeSocket` directly. This alias exists only for
+ * backward-compat with tests that have not yet been updated.
+ */
+export { devFakeSocket as FakeWebSocket };

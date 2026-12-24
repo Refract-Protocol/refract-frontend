@@ -41,9 +41,14 @@ npm run dev      # http://localhost:3000
 Data is fetched from `refract-backend` over REST (default `http://localhost:4001`,
 configurable via `NEXT_PUBLIC_API_URL`). On top of that REST path the app has an
 **optional realtime layer** (`src/lib/realtime/`) that can push updates over a
-WebSocket instead of polling. Realtime is **off by default** and gated behind
-feature flags (`public/flags.json`); when it is disabled, unavailable, or the
-connection drops, the app transparently falls back to the REST path — so the
+WebSocket or SSE instead of polling. The transports wired into the client entry
+(`src/app/realtime-topics.ts`) are **WebSocket** (`src/lib/realtime/transports/websocket.ts`)
+and **SSE** (`src/lib/realtime/transports/sse.ts`), both implementing the
+`RealtimeTransport` interface in `src/lib/realtime/transports/types.ts`. A
+long-poll transport exists at `src/lib/realtime/transports/longPoll.ts` but is
+**not bundled into the client entry**. Realtime is **off by default** and gated
+behind feature flags (`public/flags.json`); when it is disabled, unavailable, or
+the connection drops, the app transparently falls back to the REST path — so the
 REST API remains the source of truth. See
 [`docs/realtime/`](./docs/realtime/) for the topic contract, connection
 lifecycle, fallback semantics, flag matrix, and the operational runbook.
@@ -58,11 +63,14 @@ Other environment variables:
 
 All `NEXT_PUBLIC_*` variables are validated once at startup by `src/lib/env.ts`; a malformed value
 fails fast with a message naming the variable and what was expected. Read env through `env`, not
-`process.env`. Copy `.env.example` to `.env.local` to get started.
+`process.env`. **`.env.example` is the source of truth for the full list of required and optional
+environment variables** — copy it to `.env.local` (`cp .env.example .env.local`) and fill in the
+placeholders to get started.
 
-- `NEXT_PUBLIC_STELLAR_NETWORK` — `testnet` (default), `futurenet` or `mainnet`. Drives
-  the Navbar network badge, explorer links and Horizon URL (`src/lib/network.ts`). An
-  unrecognized value fails the build.
+- `NEXT_PUBLIC_NETWORK` — `testnet` (default), `futurenet` or `mainnet`. Drives the Navbar network
+  badge, explorer links and Horizon URL (`src/lib/network.ts`). An unrecognized value fails the build.
+- `NEXT_PUBLIC_USE_FIXTURE_FALLBACK` — `true`/`false` (default `false`). When enabled, data hooks fall
+  back to bundled fixture data if the REST API is unreachable.
 - `NEXT_PUBLIC_POOL_CONTRACT_ID` / `NEXT_PUBLIC_POLICY_CONTRACT_ID` — Refract contract IDs
   used to filter the Dashboard's Transaction History (read client-side from public Horizon
   `/accounts/{address}/operations`, paged by cursor, retried with backoff on 429/5xx). When
@@ -73,13 +81,22 @@ fails fast with a message naming the variable and what was expected. Read env th
 
 ## Scripts
 
-| Command             | Purpose                    |
-| ------------------- | -------------------------- |
-| `npm run dev`       | Dev server with HMR        |
-| `npm run build`     | Production build           |
-| `npm start`         | Serve the production build |
-| `npm run lint`      | `next lint`                |
-| `npm run typecheck` | `tsc --noEmit`             |
+| Command                  | Purpose                              |
+| ------------------------ | ------------------------------------ |
+| `npm run dev`            | Dev server with HMR                  |
+| `npm run build`          | Production build                     |
+| `npm run start`          | Serve the production build           |
+| `npm start`              | Serve the production build           |
+| `npm run lint`           | `next lint`                          |
+| `npm run lint:fix`       | `next lint --fix`                    |
+| `npm run typecheck`      | `tsc --noEmit`                       |
+| `npm run test`           | Run unit tests once (vitest)         |
+| `npm run test:watch`     | Run unit tests in watch mode         |
+| `npm run test:coverage`  | Run unit tests with coverage report  |
+| `npm run storybook`      | Start Storybook on port 6006         |
+| `npm run mock:realtime`  | Start the deterministic mock realtime server |
+| `npm run realtime:benchmark` | Browser realtime benchmark against the 25 Hz oracle stream |
+| `npm run bench:realtime` | Decode benchmark regression check against the checked-in baseline |
 
 ## Monitoring
 
@@ -101,6 +118,8 @@ Run the deterministic mock server directly with `node scripts/mock-realtime-serv
 Scenario flags: `--seed=N --count=N --dropAfter=N --latencyMs=N --duplicate --reorder --unknown --authFail`, or the same as query params on the WebSocket URL.
 Playwright starts it on port 4010 automatically; point the app at it with `NEXT_PUBLIC_API_URL=http://127.0.0.1:4010/api/v1`
 and `NEXT_PUBLIC_FLAGS_OVERRIDE='{"realtime-enabled":true,"realtime-oracle":true}'`.
+
+Run `npm run realtime:benchmark` to measure disconnected and streaming realtime behavior across `/`, `/cover`, and `/provide`. The benchmark reports median and p95 commit duration, long tasks, and p98 event duration to `reports/realtime-benchmark.json`. Use `npm run bench:realtime` to compare a generated decode benchmark report against the checked-in regression baseline.
 
 ## Handsoff notes
 

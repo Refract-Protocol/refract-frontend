@@ -18,6 +18,10 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
  * (arrows, PageUp/PageDown, Home/End) while adding labelling, preset
  * "chip" stops, a formatted value readout and cross-browser thumb styling.
  *
+ * Either `label` (renders a visible `<label>`) or `aria-label` (screen-reader
+ * only) is required so the control always has an accessible name — matching
+ * the same constraint enforced by `Input`.
+ *
  * @example
  * <Slider
  *   label="Coverage duration"
@@ -30,8 +34,13 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
  *   hint="How long your cover lasts."
  * />
  */
-export interface SliderProps {
-  label?: string;
+
+/** Requires either a visible `label` or an `aria-label` for screen readers. */
+type LabelRequirement =
+  | { label: string; "aria-label"?: string }
+  | { label?: never; "aria-label": string };
+
+export type SliderProps = LabelRequirement & {
   value: number;
   onChange: (value: number) => void;
   min?: number;
@@ -46,7 +55,7 @@ export interface SliderProps {
   disabled?: boolean;
   id?: string;
   className?: string;
-}
+};
 
 const defaultFormat = (value: number) => String(value);
 
@@ -78,9 +87,11 @@ export function Slider({
   disabled = false,
   id,
   className,
-}: SliderProps) {
+  ...rest
+}: SliderProps & { "aria-label"?: string }) {
   const generatedId = useId();
   const inputId = id ?? `slider-${generatedId}`;
+  const labelId = `${inputId}-label`;
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
 
@@ -154,12 +165,22 @@ export function Slider({
 
   const showTooltip = active && !disabled;
 
+  // Determine the accessible name source for the input element:
+  // - If a visible label is rendered, prefer aria-labelledby (points at the
+  //   <label> element) so screen readers announce the same text the sighted
+  //   user reads rather than duplicating it from aria-label.
+  // - If only aria-label was supplied (no visible label), fall through to the
+  //   aria-label spread from `rest`.
+  const ariaLabelledBy = label ? labelId : undefined;
+
   return (
     <div className={["pm-slider-field", className].filter(Boolean).join(" ")}>
       <div className="pm-slider-field__header">
-        <label className="pm-slider-field__label" htmlFor={inputId}>
-          {label}
-        </label>
+        {label ? (
+          <label id={labelId} className="pm-slider-field__label" htmlFor={inputId}>
+            {label}
+          </label>
+        ) : null}
         <output className="pm-slider-field__value" htmlFor={inputId} aria-live="polite">
           {valueText}
         </output>
@@ -175,7 +196,7 @@ export function Slider({
         step={step}
         value={safeValue}
         disabled={disabled}
-        aria-label={label}
+        aria-labelledby={ariaLabelledBy}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={safeValue}
@@ -188,6 +209,7 @@ export function Slider({
         onPointerDown={() => setActive(true)}
         onFocus={() => setActive(true)}
         onBlur={() => setActive(false)}
+        {...rest}
       />
       <span
         className="pm-slider-tooltip"
@@ -200,16 +222,16 @@ export function Slider({
       </span>
 
       {presets && presets.length > 0 ? (
-        <div className="pm-slider-field__presets" role="group" aria-label={`${label} presets`}>
+        <div className="pm-slider-field__presets" role="group" aria-label={label ? `${label} presets` : "Presets"}>
           {presets.map((preset) => {
             const presetValue = clamp(preset, min, max);
-            const active = presetValue === safeValue;
+            const isActive = presetValue === safeValue;
             return (
               <button
                 key={preset}
                 type="button"
                 className="pm-slider-field__preset"
-                aria-pressed={active}
+                aria-pressed={isActive}
                 disabled={disabled}
                 onClick={() => onChange(presetValue)}
               >

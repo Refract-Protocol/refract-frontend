@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export interface UsePaginationOptions {
   totalItems?: number;
@@ -26,7 +26,10 @@ export function usePagination({
   pageSize: initialPageSize = DEFAULT_PAGE_SIZE,
   initialPageIndex = 0,
 }: UsePaginationOptions = {}): UsePaginationResult {
-  const [pageIndex, setPageIndexState] = useState(initialPageIndex);
+  // Normalise the initial page index: NaN, Infinity, and sub-zero values all
+  // start at page 1 (index 0) so the offset is never negative.
+  const safeInitialIndex = Number.isFinite(initialPageIndex) ? Math.max(0, initialPageIndex) : 0;
+  const [pageIndex, setPageIndexState] = useState(safeInitialIndex);
   const [pageSize, setPageSizeState] = useState(initialPageSize);
 
   const resolvedTotal = totalItems ?? 0;
@@ -43,9 +46,23 @@ export function usePagination({
     return pageIndex > lastValidIndex ? lastValidIndex : pageIndex;
   }, [pageIndex, pageCount, resolvedTotal]);
 
+  // Keep the stored page index in sync with the clamped value so consumers
+  // never observe (or fetch) an out-of-range page after the total shrinks.
+  useEffect(() => {
+    if (!resolvedTotal) {
+      return;
+    }
+    const lastValidIndex = pageCount - 1;
+    setPageIndexState((current) =>
+      current > lastValidIndex ? lastValidIndex : current,
+    );
+  }, [resolvedTotal, pageCount, pageSize]);
+
   const setPageIndex = useCallback(
     (index: number) => {
-      setPageIndexState(Math.max(0, index));
+      // Treat NaN, Infinity, and any value below 0 as page 1 (index 0).
+      const safe = Number.isFinite(index) ? Math.max(0, index) : 0;
+      setPageIndexState(safe);
     },
     [],
   );

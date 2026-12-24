@@ -5,6 +5,9 @@ import { Card } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SliderDemo } from "./SliderDemo";
+import { ComboboxDemo } from "./ComboboxDemo";
+import { ToastDemo } from "./ToastDemo";
 import { env } from "@/lib/env";
 
 /**
@@ -129,10 +132,102 @@ const containerSpecs: Spec[] = [
   },
 ];
 
+const sliderSpecs: Spec[] = [
+  {
+    name: "Slider / default",
+    props: "label min max",
+    snippet: `<Slider label="Volume" min={0} max={100} value={v} onChange={setV} />`,
+    render: () => <SliderDemo label="Volume" min={0} max={100} />,
+  },
+  {
+    name: "Slider / with presets",
+    props: "presets formatValue",
+    snippet: `<Slider label="Coverage Duration" min={1} max={365} presets={[30,90,180,365]} formatValue={(v) => \`\${v} days\`} value={v} onChange={setV} />`,
+    render: () => (
+      <SliderDemo
+        label="Coverage Duration"
+        min={1}
+        max={365}
+        step={1}
+        presets={[30, 90, 180, 365]}
+        formatValue={(v) => `${v} day${v === 1 ? "" : "s"}`}
+      />
+    ),
+  },
+  {
+    name: "Slider / with hint",
+    props: "hint",
+    snippet: `<Slider label="Risk threshold" hint="Values above 80 trigger an alert." value={v} onChange={setV} />`,
+    render: () => <SliderDemo label="Risk threshold" hint="Values above 80 trigger an alert." />,
+  },
+  {
+    name: "Slider / with error",
+    props: "error",
+    snippet: `<Slider label="Coverage amount" error="Must be at least 1 000 USDC." value={v} onChange={setV} />`,
+    render: () => (
+      <SliderDemo label="Coverage amount" error="Must be at least 1 000 USDC." />
+    ),
+  },
+  {
+    name: "Slider / disabled",
+    props: "disabled",
+    snippet: `<Slider label="Locked threshold" disabled value={v} onChange={setV} />`,
+    render: () => <SliderDemo label="Locked threshold" disabled />,
+  },
+];
+
+const comboboxSpecs: Spec[] = [
+  {
+    name: "Combobox / filterable",
+    props: "label filterable",
+    snippet: `<Combobox label="Coverage type" options={opts} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" placeholder="Search…" filterable />
+    ),
+  },
+  {
+    name: "Combobox / non-filterable",
+    props: "filterable={false}",
+    snippet: `<Combobox label="Coverage type" filterable={false} options={opts} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" placeholder="Select…" filterable={false} />
+    ),
+  },
+  {
+    name: "Combobox / with disabled option",
+    props: "option.disabled",
+    snippet: `<Combobox label="Coverage type" options={[...{ disabled: true }]} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" placeholder="Search…" withDisabledOption />
+    ),
+  },
+  {
+    name: "Combobox / disabled",
+    props: "disabled",
+    snippet: `<Combobox label="Coverage type" disabled options={opts} value={v} onChange={setV} />`,
+    render: () => (
+      <ComboboxDemo label="Coverage type" disabled />
+    ),
+  },
+];
+
 const groups: { title: string; specs: Spec[] }[] = [
   { title: "Button", specs: buttonSpecs },
   { title: "Badge", specs: badgeSpecs },
   { title: "Input", specs: inputSpecs },
+  { title: "Combobox", specs: comboboxSpecs },
+  { title: "Slider", specs: sliderSpecs },
+  {
+    title: "Toast",
+    specs: [
+      {
+        name: "Toast / all tones",
+        props: "tone duration",
+        snippet: `toast({ title: "Info toast", tone: "neutral" })`,
+        render: () => <ToastDemo />,
+      },
+    ],
+  },
   { title: "Card", specs: cardSpecs },
   { title: "Skeleton", specs: skeletonSpecs },
   { title: "Container", specs: containerSpecs },

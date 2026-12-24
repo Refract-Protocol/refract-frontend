@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { pollIntervalFor, StableHealth, type PollTier } from "@/lib/polling/adaptivePolling";
 import { realtimeClient } from "@/lib/realtime/client";
 import type { HealthSource, RealtimeHealth } from "@/lib/realtime/health";
+import { useDocumentVisibility } from "@/hooks/useDocumentVisibility";
 
 interface UseAdaptivePollingOptions {
   /** Realtime topic that pushes this data; its health drives the cadence. */
@@ -31,6 +32,7 @@ export function useAdaptivePolling({
   const queryClient = useQueryClient();
   const source = health ?? realtimeClient.health;
   const [current, setCurrent] = useState<RealtimeHealth>(() => source.get(topic));
+  const visible = useDocumentVisibility();
   const keyRef = useRef(queryKey);
   keyRef.current = queryKey;
 
@@ -51,5 +53,5 @@ export function useAdaptivePolling({
     };
   }, [source, topic, queryClient]);
 
-  return pollIntervalFor(tier, current);
+  return useMemo(() => pollIntervalFor(tier, current), [tier, current, visible]);
 }

@@ -10,6 +10,12 @@ The checked-in JSON is a safe serving default. Production operations must publis
 
 `NEXT_PUBLIC_API_URL` selects the API and its corresponding `ws:`/`wss:` realtime origin. Keep it set in production, preview, and CI. Next emits `Content-Security-Policy-Report-Only`; review browser reports for one release before changing the header to enforced `Content-Security-Policy`. Add any intentional connection origin through the canonical API environment configuration, then validate the generated header. Development defaults to the local API at port 4001.
 
+## Synthetic canary
+
+Run `npm run canary:realtime` to connect `scripts/realtime-canary.ts` to the realtime WebSocket endpoint, wait for a heartbeat, and report transport failures. The endpoint defaults to `ws://localhost:8787`; override it with `REALTIME_CANARY_ENDPOINT` and the heartbeat wait with `REALTIME_CANARY_TIMEOUT_MS` (default `5000`).
+
+A healthy probe prints `[canary] connected to <endpoint>` followed by `[canary] heartbeat received` and ends with `[canary] OK`. Failures emit a named `[ALERT]`, end with `[canary] FAILED with <count> transport failure(s)`, and exit non-zero. Use this as the endpoint probe for the rollout and rollback sequence in [`realtime-rollout.md`](./realtime-rollout.md).
+
 ## Public module boundary
 
 Consumers import supported APIs from `@/lib/realtime`. Files inside `src/lib/realtime/` are implementation details and may change. To make a new API public, add an explicit named export and its public type to `index.ts`; do not export internal helpers wholesale. The lint rule rejects deep imports outside the module, and is disabled only within the module itself.

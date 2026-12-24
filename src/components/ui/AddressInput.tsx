@@ -46,6 +46,7 @@ export function AddressInput({ label = "Stellar address", placeholder = "G… or
 
     if (!input) return setResolution({ status: "empty" });
     if (isStellarPublicKey(input)) {
+      if (!isValidStellarAddress(input)) return setResolution({ status: "invalid" });
       setResolution({ status: "resolved", address: input });
       onChange(input);
       return;
@@ -82,6 +83,7 @@ export function AddressInput({ label = "Stellar address", placeholder = "G… or
         : touched && looksLikePublicKey && !checksumValid
           ? "Not a valid Stellar address (checksum mismatch)"
           : undefined;
+  const invalid = Boolean(error);
 
   return (
     <div className="w-full">
@@ -93,6 +95,7 @@ export function AddressInput({ label = "Stellar address", placeholder = "G… or
         onChange={(e) => setValue(e.target.value)}
         onBlur={() => setTouched(true)}
         error={error}
+        aria-invalid={invalid || undefined}
         hint={resolution.status === "resolving" ? "Resolving federation address…" : undefined}
         autoComplete="off"
         spellCheck={false}

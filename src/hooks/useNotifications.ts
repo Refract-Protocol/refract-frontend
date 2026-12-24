@@ -10,28 +10,41 @@ import { useLockupStatus } from "./useLockupStatus";
 import { useOracleStatus } from "./useOracleStatus";
 import { useAdaptivePolling } from "./useAdaptivePolling";
 import { deriveNotifications, type RefractNotification } from "@/lib/notifications";
+import { useQuery } from "@tanstack/react-query";
+import { fetchNotifications, fetchUnreadNotificationCount } from "@/lib/api/notifications";
 
 const STORAGE_KEY = "refract_read_notifications_v1";
 
-export function useNotifications() {
+export function useNotifications(options: boolean | { enabled?: boolean } = false) {
+  const isOpen = typeof options === "boolean" ? options : options.enabled === true;
   const wallet = useWallet();
   const address = wallet.status === "connected" ? wallet.address : null;
+const unreadQuery = useQuery({
+    queryKey: ["notificationUnreadCount"],
+    queryFn: ({ signal }) => fetchUnreadNotificationCount(signal),
+  });
+  const historyQuery = useQuery({
+    queryKey: ["notificationHistory"],
+    queryFn: ({ signal }) => fetchNotifications(signal),
+    enabled: isOpen,
+  });
 
-  const { data: policies, isLoading: policiesLoading, isError: policiesError, refetch: refetchPolicies } = useHolderPolicies(address);
-  const claims = useClaims(address, policies);
-  const { lockupExpiresAt } = useLockupStatus(address);
-  const { data: oracleReadings } = useOracleStatus();
+  const { data: policies, isLoading: policiesLoading, isError: policiesError, refetch: refetchPolicies } = useHolderPolicies(isOpen ? address : undefined);
+  const claims = useClaims(isOpen ? address : null, isOpen ? policies : null);
+  const { lockupExpiresAt } = useLockupStatus(isOpen ? address : null);
+  const { data: oracleReadings } = useOracleStatus(isOpen);
 
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [pushed, setPushed] = useState<RefractNotification[]>([]);
 
   useEffect(() => {
+    if (!enabled) return;
     return realtimeClient.subscribe("notifications" as any, (payload: unknown) => {
       const item = payload as Partial<RefractNotification> | null;
       if (!item || typeof item.id !== "string" || typeof item.timestamp !== "number") return;
       setPushed((prev) => mergeNotifications([item as RefractNotification], prev));
     });
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     function onStorage(e: StorageEvent) {
@@ -49,13 +62,13 @@ export function useNotifications() {
   const tickInterval = useAdaptivePolling({ topic: "holder_claim", tier: "background" });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (tickInterval === false) return;
+    if (!enabled || tickInterval === false) return;
     const id = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       setNow(Date.now());
     }, tickInterval);
     return () => clearInterval(id);
-  }, [tickInterval]);
+  }, [tickInterval, enabled]);
 
   useEffect(() => {
     try {
@@ -78,6 +91,7 @@ export function useNotifications() {
   };
 
   const notifications = useMemo(() => {
+    if (!enabled) return [];
     const derived = deriveNotifications({
       policies,
       claims,
@@ -88,13 +102,15 @@ export function useNotifications() {
     });
     return mergeNotifications(
       pushed.map((n) => ({ ...n, read: readIds.has(n.id) })),
-      derived
+      derived,
+      historyQuery.data ?? []
     );
-  }, [policies, claims, lockupExpiresAt, oracleReadings, readIds, pushed, now]);
+}, [isOpen, policies, claims, lockupExpiresAt, oracleReadings, readIds, pushed, now, historyQuery.data]);
 
   const unreadCount = useMemo(() => {
+    if (typeof unreadQuery.data === "number") return unreadQuery.data;
     return notifications.filter((n) => !n.read).length;
-  }, [notifications]);
+  }, [unreadQuery.data, notifications]);
 
   const markAsRead = (id: string) => {
     const updated = new Set(readIds);
@@ -117,8 +133,8 @@ export function useNotifications() {
   return {
     notifications,
     unreadCount,
-    isLoading: policiesLoading,
-    isError: policiesError,
+    isLoading: isOpen ? historyQuery.isLoading : false,
+    isError: isOpen ? historyQuery.isError : policiesError,
     refetch,
     markAsRead,
     markAllAsRead,

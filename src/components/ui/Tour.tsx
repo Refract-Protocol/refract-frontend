@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 
 export interface TourStep {
   /** Matches a `data-tour-id` attribute on the element to spotlight. */
@@ -68,14 +69,34 @@ interface TourProps {
  * fully interactive — the tour points at controls without blocking them.
  */
 export function Tour({ steps, open, onClose }: TourProps) {
-  const reduced = usePrefersReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [tooltipHeight, setTooltipHeight] = useState(0);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const prefersReducedMotion = usePrefersReducedMotion();
   const step = steps[index];
+
+  useFocusTrap(tooltipRef, open, undefined);
+
+  // Mark everything outside the tooltip inert so keyboard/AT users cannot
+  // reach obscured controls while the tour is active.
+  useEffect(() => {
+    if (!open) return;
+    const container = tooltipRef.current;
+    // Walk up to the topmost ancestor that is a direct child of <body>.
+    let portalRoot: Element | null = container;
+    while (portalRoot && portalRoot.parentElement !== document.body) {
+      portalRoot = portalRoot.parentElement;
+    }
+    const siblings = Array.from(document.body.children).filter(
+      (el) => el !== portalRoot,
+    ) as HTMLElement[];
+    siblings.forEach((el) => el.setAttribute("inert", ""));
+    return () => {
+      siblings.forEach((el) => el.removeAttribute("inert"));
+    };
+  }, [open]);
 
   useEffect(() => {
     if (open) setIndex(0);
@@ -134,7 +155,7 @@ export function Tour({ steps, open, onClose }: TourProps) {
     <>
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed z-[100] rounded-[10px] ${reduced ? "" : "transition-all duration-200"}`}
+        className={`pointer-events-none fixed z-[100] rounded-[10px] ${prefersReducedMotion ? "" : "transition-all duration-200"}`}
         style={
           rect
             ? {
@@ -150,7 +171,7 @@ export function Tour({ steps, open, onClose }: TourProps) {
       <div
         ref={tooltipRef}
         role="dialog"
-        aria-modal="false"
+        aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={(e) => {

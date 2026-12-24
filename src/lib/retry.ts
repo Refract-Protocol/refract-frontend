@@ -84,21 +84,28 @@ function backoffDelay(attempt: number, baseDelayMs: number, maxDelayMs: number):
 
 export async function withRetry<T>(
   fn: () => Promise<T>,
-  { retries, baseDelayMs, isRetryable, sleep = defaultSleep, onExhausted }: RetryOptions
+  options: RetryOptions
 ): Promise<T> {
-  const retries = options.retries ?? DEFAULT_RETRIES;
-  const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
-  const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
-  const shouldRetry = options.shouldRetry ?? isRetryableError;
+  const {
+    retries = DEFAULT_RETRIES,
+    baseDelayMs = DEFAULT_BASE_DELAY_MS,
+    isRetryable = isRetryableError,
+    sleep = delay,
+    onExhausted,
+  } = options ?? ({} as Partial<RetryOptions>);
 
   let attempt = 0;
   for (;;) {
     try {
       return await fn();
     } catch (err) {
-      if (attempt >= retries || !isRetryable(err)) throw err;
-      if (err instanceof ApiError && typeof err.status === 'number' && err.status < 500) throw err;
-      await sleep(baseDelayMs * 2 ** attempt);
+      const retryable = isRetryable(err);
+      if (!retryable || attempt >= retries) {
+        onExhausted?.(err);
+        throw err;
+      }
+      await sleep(backoffDelay(attempt, baseDelayMs, DEFAULT_MAX_DELAY_MS));
+      attempt += 1;
     }
   }
 }

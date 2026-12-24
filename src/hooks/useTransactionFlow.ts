@@ -6,11 +6,12 @@ import { signAndSubmit } from "@/lib/wallet/signAndSubmit";
 import { ApiUnreachableError } from "@/lib/api/client";
 
 export type TransactionFlowState<TResult> =
-  | { status: "idle"; reason?: "cancelled" }
+  | { status: "idle" }
   | { status: "submitting" }
   | { status: "signing" }
   | { status: "pending-confirmation"; result?: TResult }
   | { status: "success"; result: TResult; demo: boolean; txHash?: string }
+  | { status: "cancelled" }
   | { status: "error"; message: string };
 
 export interface UseTransactionFlowOptions<TResult> {
@@ -80,7 +81,7 @@ export function useTransactionFlow<TResult>(options: UseTransactionFlowOptions<T
         options.onSuccess?.(result, txHash, false);
       } catch (err: unknown) {
         if (isUserRejection(err)) {
-          setState({ status: "idle", reason: "cancelled" });
+          setState({ status: "cancelled" });
           return;
         }
 
@@ -111,6 +112,6 @@ export function useTransactionFlow<TResult>(options: UseTransactionFlowOptions<T
     isPending: state.status === "pending-confirmation",
     isSuccess: state.status === "success",
     isError: state.status === "error",
-    isCancelled: state.status === "idle" && state.reason === "cancelled",
+    isCancelled: state.status === "cancelled",
   };
 }

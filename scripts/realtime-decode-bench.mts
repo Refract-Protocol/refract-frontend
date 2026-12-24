@@ -57,32 +57,60 @@ async function main(): Promise<void> {
     readFile(REPORT_PATH, 'utf8'),
   ]);
 
-  const baseline = JSON.parse(baselineRaw) as BenchmarkReport;
-  const report = JSON.parse(reportRaw) as BenchmarkReport;
+  let baseline: BenchmarkReport;
+  let report: BenchmarkReport;
+
+  try {
+    baseline = JSON.parse(baselineRaw) as BenchmarkReport;
+  } catch (err) {
+    console.error(`[bench] Failed to parse baseline fixture (${BASELINE_PATH}):`, err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+    return;
+  }
+
+  try {
+    report = JSON.parse(reportRaw) as BenchmarkReport;
+  } catch (err) {
+    console.error(`[bench] Failed to parse report fixture (${REPORT_PATH}):`, err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+    return;
+  }
 
   const failures: string[] = [];
+  const timings: string[] = [];
 
   for (const [scenario, expected] of Object.entries(baseline.scenarios)) {
     const actual = report.scenarios[scenario];
     if (!actual) {
       failures.push(`${scenario}: missing from benchmark report`);
+      timings.push(`  ${scenario}: (missing)`);
       continue;
     }
 
+    const scenarioLines: string[] = [];
     for (const metric of Object.keys(expected) as (keyof BenchmarkMeasurement)[]) {
       const baseValue = expected[metric];
       const actualValue = actual[metric];
-      if (exceedsBaseline(actualValue, baseValue, maxRegression)) {
+      const exceeded = exceedsBaseline(actualValue, baseValue, maxRegression);
+      const marker = exceeded ? ' ✗' : ' ✓';
+      scenarioLines.push(`    ${metric}: ${actualValue} (baseline ${baseValue})${marker}`);
+      if (exceeded) {
         const limit = baseValue * (1 + maxRegression);
         failures.push(
           `${scenario}.${metric}: ${actualValue} exceeds baseline ${baseValue} by more than ${(maxRegression * 100).toFixed(1)}% (limit ${limit.toFixed(2)})`,
         );
       }
     }
+    timings.push(`  ${scenario}:\n${scenarioLines.join('\n')}`);
+  }
+
+  console.log('Realtime decode benchmark — per-fixture timings:');
+  for (const line of timings) {
+    console.log(line);
   }
 
   if (failures.length > 0) {
-    console.error('Realtime decode benchmark exceeded the regression budget:');
+    console.error('\nRealtime decode benchmark exceeded the regression budget:');
     for (const failure of failures) {
       console.error(`  - ${failure}`);
     }
@@ -91,7 +119,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `Realtime decode benchmark within budget (max regression ${(maxRegression * 100).toFixed(1)}%).`,
+    `\nRealtime decode benchmark within budget (max regression ${(maxRegression * 100).toFixed(1)}%).`,
   );
 }
 

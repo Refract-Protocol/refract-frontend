@@ -24,6 +24,15 @@ makes that data fresher. The connection is off unless the `realtime` feature fla
 | `claim_settled` | global | 1 | `useRecentClaims` |
 | `holder_claim` | account | 1 | `useClaims` |
 
+## Payload fields
+
+The authoritative field list lives in `docs/realtime.schema.json`, which is kept in sync
+with the decoder (`src/lib/realtime/mappers/index.ts`), the in-app types
+(`src/lib/domain/realtime.ts`) and the generated types from
+`scripts/gen-realtime-types.mjs`. `scripts/check-realtime-bundle.mjs` verifies the schema
+and generated types stay aligned. Do not duplicate the field list here; update the schema
+first and let the generated types follow.
+
 ## Versioning
 
 Every data frame carries an integer version: `{ "topic", "v", "payload", "scope"? }`.

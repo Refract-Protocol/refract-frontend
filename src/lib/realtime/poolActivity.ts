@@ -28,14 +28,27 @@ export function sanitizeActivity(raw: unknown): PoolActivityEvent | null {
   };
 }
 
-/** Newest-first, de-duplicated, capped ring buffer. */
+/**
+ * Newest-first, de-duplicated, capped ring buffer.
+ *
+ * Inserts `event` at the correct position by timestamp so the list stays
+ * sorted incrementally rather than being re-sorted from scratch on each call.
+ * The common case (new event is the most recent) is O(1) prepend; out-of-order
+ * events are O(k) where k is the number of items newer than the insertion point.
+ */
 export function pushActivity(
   feed: PoolActivityEvent[],
   event: PoolActivityEvent,
   max = MAX_FEED_LENGTH
 ): PoolActivityEvent[] {
   if (feed.some((e) => e.id === event.id)) return feed;
-  return [event, ...feed].slice(0, max);
+  // Find the first existing entry that is older than (or equal to) the new event.
+  const insertAt = feed.findIndex((e) => e.at <= event.at);
+  const next =
+    insertAt === -1
+      ? [...feed, event]           // event is the oldest — append
+      : [...feed.slice(0, insertAt), event, ...feed.slice(insertAt)];
+  return next.length > max ? next.slice(0, max) : next;
 }
 
 export function sanitizePresence(raw: unknown): number | null {

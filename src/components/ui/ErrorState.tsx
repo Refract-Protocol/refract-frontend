@@ -25,6 +25,11 @@ export interface ErrorStateProps {
   retryLabel?: string;
   /** Extra classes merged onto the wrapping card. */
   className?: string;
+  /**
+   * When true the card is centered within the viewport with a minimum height,
+   * which is useful for full-page error boundaries.
+   */
+  fullPage?: boolean;
 }
 
 /**
@@ -43,12 +48,14 @@ export function ErrorState({
   onRetry,
   retryLabel = "Try again",
   className,
+  fullPage = false,
 }: ErrorStateProps) {
-  return (
+  const card = (
     <Card
       padding="lg"
       className={[
         "flex flex-col items-center text-center border-pm-red/30 !bg-pm-red/[0.04]",
+        fullPage ? "w-full max-w-md" : undefined,
         className,
       ]
         .filter(Boolean)
@@ -82,4 +89,14 @@ export function ErrorState({
       ) : null}
     </Card>
   );
+
+  if (fullPage) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center p-6">
+        {card}
+      </div>
+    );
+  }
+
+  return card;
 }

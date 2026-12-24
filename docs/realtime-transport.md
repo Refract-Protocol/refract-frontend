@@ -124,20 +124,18 @@ const client = new RealtimeClient({
 
 The delay for attempt `n` is `min(baseBackoffMs × 2^(n−1), maxBackoffMs)`.
 
-For the **long-poll transport** specifically, the per-request retry backoff (used
-when individual poll requests fail before the transport closes) is controlled by
-`backoffBaseMs` and `backoffMaxMs` on `LongPollTransportOptions`:
+The transports wired into the client entry are **WebSocket** (`src/lib/realtime/transports/websocket.ts`)
+and **SSE** (`src/lib/realtime/transports/sse.ts`), selected through
+`src/app/realtime-topics.ts` against the `RealtimeTransport` interface in
+`src/lib/realtime/transports/types.ts`. Neither transport has per-request retry
+options; they close on the first error and delegate reconnect entirely to
+`RealtimeClient`.
 
-```ts
-const transport = new LongPollTransport({
-  url: "/realtime/poll",
-  backoffBaseMs: 1_000,  // default
-  backoffMaxMs: 30_000,  // default
-});
-```
-
-The WebSocket and SSE transports have no per-request retry options; they close on
-the first error and delegate reconnect entirely to `RealtimeClient`.
+`src/lib/realtime/transports/longPoll.ts` still exists in the repository as a
+test/legacy implementation, but it is **not** part of the client entry and is not
+bundled or wired up by the app. Its `LongPollTransportOptions` (`backoffBaseMs`,
+`backoffMaxMs`) therefore do not apply to the shipped client; do not configure or
+rely on long-poll behavior.
 
 After 60 seconds on a fallback, its socket closes and reconnect tries the preferred
 endpoint. This runs automatically without user action but occupies the same socket

@@ -29,10 +29,24 @@
               "type": "object",
               "required": ["coverageType", "severity", "value", "observedAt"],
               "properties": {
-                "coverageType": { "type": "integer", "minimum": 0 },
-                "severity": { "enum": ["low", "medium", "high", "triggered"] },
-                "value": { "type": "number" },
-                "observedAt": { "type": "string", "format": "date-time" }
+                "coverageType": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Numeric coverage type identifier read by the oracle reading mapper."
+                },
+                "severity": {
+                  "enum": ["low", "medium", "high", "triggered"],
+                  "description": "Severity bucket assigned to the reading; drives alert styling."
+                },
+                "value": {
+                  "type": "number",
+                  "description": "Latest observed reading value."
+                },
+                "observedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Timestamp at which the reading was observed."
+                }
               },
               "additionalProperties": true
             }
@@ -53,10 +67,22 @@
               "type": "object",
               "required": ["claimId", "policyId", "status", "txHash"],
               "properties": {
-                "claimId": { "type": "string" },
-                "policyId": { "type": "string" },
-                "status": { "enum": ["pending", "approved", "paid", "rejected"] },
-                "txHash": { "type": ["string", "null"] }
+                "claimId": {
+                  "type": "string",
+                  "description": "Identifier of the claim whose settlement state changed."
+                },
+                "policyId": {
+                  "type": "string",
+                  "description": "Identifier of the policy the claim belongs to."
+                },
+                "status": {
+                  "enum": ["pending", "approved", "paid", "rejected"],
+                  "description": "Current settlement status of the claim."
+                },
+                "txHash": {
+                  "type": ["string", "null"],
+                  "description": "On-chain transaction hash for the settlement, or null while unsubmitted."
+                }
               },
               "additionalProperties": true
             }
@@ -77,10 +103,27 @@
               "type": "object",
               "required": ["totalUsdc", "lockedUsdc", "utilizationBps", "apyBps"],
               "properties": {
-                "totalUsdc": { "type": "string", "pattern": "^[0-9]+$" },
-                "lockedUsdc": { "type": "string", "pattern": "^[0-9]+$" },
-                "utilizationBps": { "type": "integer", "minimum": 0, "maximum": 10000 },
-                "apyBps": { "type": "integer", "minimum": 0 }
+                "totalUsdc": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "Total USDC in the pool as a base-unit integer string."
+                },
+                "lockedUsdc": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "USDC currently locked in active policies as a base-unit integer string."
+                },
+                "utilizationBps": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "description": "Pool utilization in basis points (0-10000)."
+                },
+                "apyBps": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Current pool APY in basis points."
+                }
               },
               "additionalProperties": true
             }
@@ -101,11 +144,27 @@
               "type": "object",
               "required": ["notificationId", "account", "kind", "title"],
               "properties": {
-                "notificationId": { "type": "string" },
-                "account": { "type": "string", "pattern": "^G[A-Z2-7]{55}$" },
-                "kind": { "type": "string" },
-                "title": { "type": "string" },
-                "body": { "type": "string" }
+"notificationId": {
+                  "type": "string",
+                  "description": "Unique identifier of the notification."
+                },
+                "account": {
+                  "type": "string",
+                  "pattern": "^G[A-Z2-7]{55}$",
+                  "description": "Stellar account (G-address) the notification is addressed to."
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Notification kind used by the mapper to pick an icon and route."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Short notification title shown in the list."
+                },
+                "body": {
+                  "type": "string",
+                  "description": "Optional free-form body. Intentionally excluded from the generated TypeScript types (scripts/gen-realtime-types.mjs) because the UI renders a localized title instead; consumers may still read it at runtime."
+                }
               },
               "additionalProperties": true
             }
@@ -125,7 +184,13 @@
             "payload": {
               "type": "object",
               "required": ["intervalMs"],
-              "properties": { "intervalMs": { "type": "integer", "minimum": 1000 } },
+              "properties": {
+                "intervalMs": {
+                  "type": "integer",
+                  "minimum": 1000,
+                  "description": "Heartbeat interval in milliseconds; the client uses it to detect stale connections."
+                }
+              },
               "additionalProperties": true
             }
           },
@@ -145,10 +210,23 @@
               "type": "object",
               "required": ["code", "message", "recoverable"],
               "properties": {
-                "code": { "type": "string" },
-                "message": { "type": "string" },
-                "recoverable": { "type": "boolean" },
-                "retryAfterMs": { "type": "integer", "minimum": 0 }
+"code": {
+                  "type": "string",
+                  "description": "Machine-readable error code surfaced by the decoder."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Human-readable error message."
+                },
+                "recoverable": {
+                  "type": "boolean",
+                  "description": "Whether the client should attempt to recover or resubscribe."
+                },
+                "retryAfterMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Optional retry hint. Intentionally excluded from the generated TypeScript types (scripts/gen-realtime-types.mjs) because reconnect backoff is owned by the client transport; consumers may still read it at runtime."
+                }
               },
               "additionalProperties": true
             }

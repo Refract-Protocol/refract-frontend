@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout";
-import { Container, Card, Badge, Button, Input, Skeleton, ListRowSkeletons } from "@/components/ui";
+import { Container, Card, Badge, Button, Input, Skeleton, ListRowSkeletons, Slider } from "@/components/ui";
 import { WalletButton } from "@/components/wallet";
 import { useCoverageTypes } from "@/hooks/useCoverageTypes";
 import { useCoverageBounds } from "@/hooks/useCoverageBounds";
@@ -194,29 +194,14 @@ export default function CoverComparePage() {
 
                 {/* Duration */}
                 <div>
-                  <div className="mb-2 flex justify-between">
-                    <label htmlFor="compare-duration" className="text-xs text-pm-text/60">
-                      Coverage Duration
-                    </label>
-                    <span className="text-[13px] font-bold text-pm-violet">
-                      {durationDays} days · Expires {expiryDate}
-                    </span>
-                  </div>
-                  <input
-                    id="compare-duration"
-                    type="range"
+                  <Slider
+                    label="Coverage Duration"
+                    value={durationDays}
+                    onChange={setDurationDays}
                     min={1}
                     max={365}
-                    value={durationDays}
-                    onChange={(e) => setDurationDays(Number(e.target.value))}
-                    aria-valuetext={`${durationDays} days, expires ${expiryDate}`}
-                    className="pm-slider"
-                    style={{ "--pct": `${(durationDays / 365) * 100}%` } as React.CSSProperties}
+                    formatValue={(v) => `${v} day${v === 1 ? "" : "s"} · Expires ${expiryDate}`}
                   />
-                  <div className="mt-1 flex justify-between">
-                    <span className="text-[10px] text-pm-text/30">1 day</span>
-                    <span className="text-[10px] text-pm-text/30">1 year (365 days)</span>
-                  </div>
                 </div>
               </div>
             </div>

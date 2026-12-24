@@ -4,20 +4,25 @@ Realtime is opt-in per topic through the remotely supplied feature flags. Each e
 
 ## Staleness threshold
 
-Data is considered stale when no update has arrived for **30 seconds** (`staleAfterMs = 30_000` in
-`src/components/DataFreshness.tsx`). `DataFreshness` accepts this value as a prop so individual
-surfaces can override it; the 30 s figure is the application-wide default.
+`DataFreshness` classifies data by elapsed time in milliseconds. Its default
+`staleAfterMs` value is **30,000 ms (30 seconds)**, but the component applies
+freshness at two thresholds:
 
 The component transitions through three freshness states:
 
 | State | Meaning |
 | --- | --- |
-| `fresh` | An update arrived within the staleness window. |
-| `aging` | The window has not elapsed but the connection is degrading or reconnecting. |
-| `stale` | No update for more than 30 s and no active reconnect grace period (5 s). |
+| `fresh` | Update age is at most 30,000 ms (30 s), or the timestamp is in the future. |
+| `aging` | Update age is greater than 30,000 ms and at most 60,000 ms (30–60 s), or the connection is within its reconnect grace period. |
+| `stale` | Update age is greater than 60,000 ms (more than 60 s) and no active reconnect grace period applies. |
 
-When the connection drops, `DataFreshness` grants a **5-second reconnect grace period** before
-showing `stale`, so a brief reconnect does not flash stale UI.
+The stale threshold is therefore twice `staleAfterMs` at the default: exactly
+60,000 ms is still `aging`, while more than 60,000 ms is `stale`. `DataFreshness`
+accepts `staleAfterMs` as a prop, so surfaces that override it also override the
+30,000 ms and 60,000 ms classification boundaries proportionally.
+
+When the connection drops, `DataFreshness` grants a **5,000 ms (5-second)** reconnect
+grace period before showing `stale`, so a brief reconnect does not flash stale UI.
 
 ## Legacy path inventory and disposition
 

@@ -21,6 +21,7 @@ import { RingBuffer, TopicRegistry } from "./ringBuffer";
 import { realtimeTracer } from "./telemetry";
 import { frameRecorder } from "./recorder";
 import { applyFrame, isRejection, isTopicFrame, type TopicState } from "./patch";
+import { emitDecodeError } from "./decodeErrors";
 import { LastValueCache, normalizeTopic, type CachedValue } from "./lastValueCache";
 import { REALTIME_TOPICS, TOPIC_BUFFER_CAPS, type RealtimeTopic } from "./topics";
 import { CircuitBreaker, type CircuitState, type CircuitBreakerConfig } from "./circuitBreaker";
@@ -416,6 +417,7 @@ export class RealtimeClient {
     this.breadcrumb({ event: "connecting", level: "info", data: { attempt: this.attempt, epoch } });
     realtimeTracer.onConnectAttempt(wsUrl, this.attempt);
     frameRecorder.recordLifecycle("connect_attempt", { wsUrl, attempt: this.attempt });
+    this.health.recordConnectAttempt();
 
     let socket: WebSocketLike;
     try {
@@ -437,6 +439,7 @@ export class RealtimeClient {
       this.attempt = 0;
       this.retriesExhaustedReported = false;
       this.health.setConnection("healthy");
+      this.health.recordConnected("websocket");
       this.breadcrumb({ event: "open", level: "info", data: { epoch } });
       realtimeTracer.onOpen(wsUrl);
       frameRecorder.recordLifecycle("open", { wsUrl });
@@ -452,6 +455,7 @@ export class RealtimeClient {
       if (this.socket !== socket) return;
       this.socket = null;
       this.topicState.clear();
+      this.health.recordDisconnected();
       realtimeTracer.onClose(wsUrl);
       frameRecorder.recordLifecycle("close", { wsUrl });
       this.breadcrumb({
@@ -578,6 +582,19 @@ export class RealtimeClient {
       if (err instanceof RealtimeError) {
         this.capture(err, err.topic);
       }
+      // Report the failure to the dev inspector with topic + seq but never the raw payload
+      // (payloads can contain wallet addresses — see src/lib/monitoring/scrub.ts).
+      const failureTopic =
+        err instanceof RealtimeError && err.topic
+          ? err.topic
+          : (rawObj && typeof rawObj.topic === "string" ? rawObj.topic : "unknown");
+      const failureSeq =
+        rawObj && typeof rawObj.seq === "number" ? rawObj.seq : null;
+      emitDecodeError({
+        topic: failureTopic,
+        seq: failureSeq,
+        reason: err instanceof Error ? err.message : "unknown decode error",
+      });
       if (this.createSocketOption === undefined && rawObj && typeof rawObj.topic === "string" && "payload" in rawObj) {
         const key = normalizeTopic(rawObj.topic);
         this.publish(key, rawObj.payload);

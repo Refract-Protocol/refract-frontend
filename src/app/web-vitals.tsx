@@ -1,6 +1,7 @@
 'use client';
 
 import { useReportWebVitals } from 'next/web-vitals';
+import { reportWebVitals } from '@/lib/analytics/webVitals';
 
 /**
  * Core Web Vitals metric names we care about for regression detection.
@@ -41,13 +42,10 @@ export interface WebVitalsEvent {
 export type WebVitalsReporter = (event: WebVitalsEvent) => void;
 
 /**
- * Default reporter: a negligible-overhead console log. Intentionally
- * decoupled from any analytics vendor so it can be swapped out later.
+ * Default reporter: forwards field metrics to the analytics batcher.
  */
 export const defaultReporter: WebVitalsReporter = (event) => {
-  if (typeof console !== 'undefined' && typeof console.debug === 'function') {
-    console.debug('[web-vitals]', event.name, event.value, event.rating ?? '');
-  }
+  reportWebVitals(event);
 };
 
 /**
@@ -96,8 +94,7 @@ interface WebVitalsProps {
  * Client component that wires Next.js's built-in `useReportWebVitals`
  * into the pluggable reporter above. Mounted once from the root layout.
  *
- * Overhead is negligible: the hook only fires on metric completion and
- * the default reporter is a single console.debug call.
+ * Metrics are collected by Next.js and sent in production batches.
  */
 export default function WebVitals({ reporter = defaultReporter }: WebVitalsProps) {
   useReportWebVitals((metric) => {

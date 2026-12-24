@@ -4,9 +4,32 @@ Thanks for contributing to Refract!
 
 ## Development
 
-Install dependencies and start the dev server as usual. The app talks to
+Install dependencies, then create your local environment file from the
+template before starting the dev server:
+
+```sh
+cp .env.example .env.local
+```
+
+`.env.local` is required: `npm run dev` fails fast with a non-zero exit and
+prints the copy command above if the file is missing. The app talks to
 `refract-backend` over `NEXT_PUBLIC_API_URL` for REST; the realtime layer is
 optional and off by default.
+
+### Environment variables
+
+`src/lib/env.ts` validates the environment at boot and fails fast when a
+required variable is missing or malformed. Copy `.env.example` to `.env.local`
+and fill in the required values below.
+
+| Variable | Required | Validation rule |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | Required | Must be a valid URL; used for REST calls to `refract-backend`. |
+| `NEXT_PUBLIC_REALTIME_TOPICS_OVERRIDE` | Optional | Comma-separated topic overrides; malformed entries fail closed. |
+| `NEXT_PUBLIC_REALTIME_URL` | Optional | Must be a valid WebSocket URL when set; realtime is off by default. |
+
+If the app exits at startup with an environment validation error, check that
+every required variable is set to a non-empty, valid value.
 
 ## API drift check
 
@@ -65,6 +88,18 @@ const wallet = useStoreSelector(walletStore, (s) => s);
 - Never read `localStorage` during render. Apply persisted state after mount
   to avoid hydration mismatches.
 - Review checklist: reject any PR that subscribes to a whole store object.
+
+## Pre-commit hook
+
+The Husky pre-commit hook (`.husky/pre-commit`) keeps commits fast by only
+checking what you are about to commit:
+
+- `lint-staged` runs ESLint and Prettier on staged files.
+- A TypeScript type-check (`npm run typecheck`) runs against the project.
+
+Lint or type errors block the commit. The full Vitest suite is not run on
+every commit — it runs in CI. Run `npm test` locally when you want the full
+suite before pushing.
 
 ## Testing realtime hooks
 

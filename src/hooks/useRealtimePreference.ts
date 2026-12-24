@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { isKnownTopic, type TopicName } from '@/lib/realtime/contract';
 import { usePreferencesStore } from '@/lib/store/preferencesStore';
 import {
   shouldUseRealtime,
@@ -20,6 +21,12 @@ import {
 } from '@/lib/realtime/realtimeUserPreference';
 
 export type { RealtimeDecision };
+
+/** Shared topic contract for preference-aware realtime callers. */
+export function validateRealtimePreferenceTopic(topic: string): TopicName {
+  if (!isKnownTopic(topic)) throw new Error(`Unknown realtime topic: ${topic}`);
+  return topic;
+}
 
 export function useRealtimePreference(): RealtimeDecision {
   const liveUpdates = usePreferencesStore((s) => s.liveUpdates);

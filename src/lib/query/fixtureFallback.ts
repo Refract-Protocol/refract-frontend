@@ -1,5 +1,8 @@
+import * as Sentry from "@sentry/nextjs";
 import { ApiUnreachableError } from "@/lib/api/client";
+import { getCached } from "@/lib/api/requestCache";
 import { env } from "@/lib/env";
+import { scrub } from "@/lib/monitoring/scrub";
 
 /** What every fixture-backed read hook's query resolves to. */
 export interface FixtureResult<T> {
@@ -7,6 +10,22 @@ export interface FixtureResult<T> {
   /** True when `data` is the labeled local fixture rather than a real API response. */
   isFixture: boolean;
   error: string | null;
+  /** Scrubbed description of the failure that caused the fixture fallback, if any. */
+  fallbackError?: string | null;
+}
+
+/** Report a fallback-triggering failure to Sentry with payloads scrubbed. */
+function reportFallbackError(err: unknown, context: string): string {
+  const scrubbed = scrub(err);
+  Sentry.captureException(scrubbed);
+  const message =
+    scrubbed instanceof Error
+      ? scrubbed.message
+      : typeof scrubbed === "string"
+        ? scrubbed
+        : JSON.stringify(scrubbed);
+  console.error(`[fixture-fallback] ${context}:`, scrubbed);
+  return message;
 }
 
 interface FallbackOptions<T> {
@@ -33,24 +52,34 @@ interface FallbackOptions<T> {
  */
 export async function queryFnWithFixtureFallback<T>(
   fetcher: () => Promise<T>,
-  fixture: () => T,
+  fixture: () => T | Promise<T>,
   { signal, fallbackOnAnyError = false, isEmpty, errorMessage = "Failed to load data" }: FallbackOptions<T> = {}
 ): Promise<FixtureResult<T>> {
   const fallbackEnabled = env.useFixtureFallback && env.isProduction === false;
+
+  const cached = getCached<T>(fetcher);
+  if (cached !== undefined) {
+    return { data: cached, isFixture: false, error: null };
+  }
 
   try {
     const data = await fetcher();
     if (isEmpty?.(data)) {
       if (!fallbackEnabled) return { data, isFixture: false, error: null };
+const fallbackError = reportFallbackError(
+        new Error("Empty response, substituting fixture data"),
+        "Empty response, substituting fixture data"
+      );
       console.error("[fixture-fallback] Empty response, substituting fixture data");
-      return { data: fixture(), isFixture: true, error: null };
+return { data: await fixture(), isFixture: true, error: null, fallbackError };
     }
     return { data, isFixture: false, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;
     if (fallbackEnabled && (fallbackOnAnyError || err instanceof ApiUnreachableError)) {
+const fallbackError = reportFallbackError(err, "Query failed, substituting fixture data");
       console.error("[fixture-fallback] Query failed, substituting fixture data:", err);
-      return { data: fixture(), isFixture: true, error: null };
+return { data: await fixture(), isFixture: true, error: null, fallbackError };
     }
     return { data: null, isFixture: false, error: err instanceof Error ? err.message : errorMessage };
   }

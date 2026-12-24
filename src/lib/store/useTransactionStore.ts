@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 export type TransactionType = "buy" | "provide" | "withdraw";
-export type TransactionStatus = "pending" | "signing" | "confirmed" | "failed";
+export type TransactionStatus = "pending" | "signing" | "confirmed" | "failed" | "cancelled";
 
 export interface TransactionEntry {
   id: string;
@@ -17,6 +17,10 @@ export interface TransactionEntry {
   authoritative?: Record<string, unknown>;
   /** Simulated client-side because the API was unreachable. */
   demo?: boolean;
+  /** Called when the user wants to retry a cancelled transaction. */
+  onRetry?: () => void;
+  /** Called when the user dismisses a cancelled or failed transaction. */
+  onDismiss?: () => void;
 }
 
 /** Oldest entries are evicted past this many so a long session can't grow unbounded. */

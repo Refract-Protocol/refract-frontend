@@ -6,6 +6,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import type { RefractNotification } from "@/lib/notifications";
 import { groupNotifications } from "@/lib/notificationGroups";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { ListRowSkeletons } from "@/components/ui/ListRowSkeletons";
 
 const SEVERITY_ICONS: Record<RefractNotification["severity"], string> = {
   info: "ℹ",
@@ -27,8 +28,8 @@ const SEVERITY_COLORS: Record<
 export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const { notifications, unreadCount, markAsRead, markAllAsRead, isError, refetch } =
-    useNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, isLoading, isError, refetch } =
+    useNotifications(isOpen);
   const groups = useMemo(() => groupNotifications(notifications), [notifications]);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -118,7 +119,9 @@ export function NotificationCenter() {
           </div>
 
           <div className="max-h-[360px] overflow-y-auto space-y-2.5 pr-1">
-            {isError ? (
+            {isLoading ? (
+              <ListRowSkeletons count={4} height={72} ariaLabel="Loading notifications" />
+            ) : isError ? (
               <ErrorState
                 title="Couldn't load notifications"
                 description="Something went wrong while fetching your notifications."

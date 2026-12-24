@@ -10,6 +10,23 @@ To run the mock realtime server locally, start it directly with `node scripts/mo
 
 Lifecycle analytics are emitted through `setRealtimeAnalyticsSink` in `src/lib/analytics/realtime.ts`. They are batched into a microtask, deduplicated for one minute, bounded to 64 queued events, and suppressed for Do Not Track or Save-Data. Payloads contain only lifecycle name, coarse transport/topic/network dimensions, a flag bucket, and timestamp. Applications can attach a vendor-neutral sink without adding an SDK to the realtime client.
 
+## Testing helpers
+
+Import realtime test helpers from their current modules under `src/lib/realtime/testing/`:
+
+```ts
+import { FakeSocket, fakeSocketFactory } from "@/lib/realtime/testing/fakeSocket";
+import { MockRealtimeServer, createFakeWebSocket } from "@/lib/realtime/testing/mockServer";
+import { MOCK_PRODUCERS } from "@/lib/realtime/testing/producers";
+import { FakeRegistryTransport, flushMicrotasks } from "@/lib/realtime/testing/leakHelpers";
+import {
+  mockRealtimeClient,
+  pushMockFrame,
+  setMockHealth,
+  withMockRealtime,
+} from "@/lib/realtime/testing/mockRealtimeDecorator";
+```
+
 To check a local QA session, open the app with `?realtime=sse`, confirm the amber badge reads “QA realtime: sse”, then use the reset action and confirm the badge disappears. The deterministic hostile-frame corpus is run with `npm test -- src/lib/realtime/decode.fuzz.test.ts`.
 
 ## Reproducing transport bugs with the mock server
@@ -21,3 +38,7 @@ node scripts/mock-realtime-server.mjs --verbose
 ```
 
 Then open `/dev/realtime` with `?realtime=mock` (and `&realtimeEndpoint=ws%3A%2F%2Flocalhost%3A8787` if the default port differs) to see exactly what the client sends. Without `--verbose` the server stays quiet.
+
+## Fake socket for realtime tests
+
+When writing realtime tests, import the fake socket from `src/lib/realtime/testing/fakeSocket` (also re-exported from `src/lib/realtime/testing/index.ts`). The legacy path `src/lib/realtime/dev/fakeSocket` is a thin re-export of the testing module and should not be used for new tests.

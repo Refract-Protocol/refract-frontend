@@ -30,7 +30,19 @@ const REALTIME_PATHS = ["src/lib/realtime", "src/hooks/useRealtimeTopic"];
 
 interface Violation {
   file: string;
+  line: number;
+  specifier: string;
+  importSpecifier: string | null;
   reason: string;
+}
+
+function findViolationImport(source: string): { line: number; specifier: string } {
+  const lines = source.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(/^\s*(?:import|export)\s+.*?\s+from\s+["']([^"']+)["']|^\s*import\s+["']([^"']+)["']/);
+    if (match) return { line: index + 1, specifier: match[1] ?? match[2] };
+  }
+  return { line: 1, specifier: "(unable to identify import)" };
 }
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -50,6 +62,48 @@ function hasUseClientDirective(source: string): boolean {
   // The directive must be the first statement (allow leading comments/whitespace).
   const stripped = source.replace(/^\s*(\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*/, "");
   return /^["']use client["'];?/.test(stripped);
+}
+
+/** Returns the 1-based line number of the first occurrence of `pattern` in `source`. */
+function findLine(source: string, pattern: RegExp): number {
+  const lines = source.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (pattern.test(lines[i])) return i + 1;
+  }
+  return 1;
+}
+
+/**
+ * Returns the import specifier (the string after `from`) from the first import
+ * line that contains `name`, or null if none is found.
+ */
+function findImportSpecifier(source: string, name: string): { line: number; specifier: string } | null {
+  const lines = source.split("\n");
+  const importRe = /from\s+["']([^"']+)["']/;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.includes(name)) {
+      const m = importRe.exec(l);
+      if (m) return { line: i + 1, specifier: m[1] };
+    }
+  }
+  return null;
+}
+
+/**
+ * Finds the first line that references `globalName` as a bare identifier
+ * (not inside a typeof guard).
+ */
+function findGlobalReferenceLine(
+  source: string,
+  globalName: string,
+): { line: number; text: string } | null {
+  const lines = source.split("\n");
+  const ref = new RegExp(`(^|[^\\w.$])${globalName}([^\\w$]|$)`);
+  for (let i = 0; i < lines.length; i++) {
+    if (ref.test(lines[i])) return { line: i + 1, text: lines[i].trim() };
+  }
+  return null;
 }
 
 function referencesBrowserGlobal(source: string): boolean {
@@ -81,29 +135,45 @@ function main(): void {
     if (!referencesBrowserGlobal(source)) continue;
 
     if (!hasUseClientDirective(source)) {
+      const offendingImport = findViolationImport(source);
+      // Find the first browser-global reference to report its line + context.
+      let refLine = 1;
+      let refText: string | null = null;
+      for (const name of BROWSER_GLOBALS) {
+        const found = findGlobalReferenceLine(source, name);
+        if (found) {
+          refLine = found.line;
+          refText = `\`${name}\` referenced at: ${found.text}`;
+          break;
+        }
+      }
       violations.push({
         file: rel,
+        ...offendingImport,
+        line: refLine,
+        importSpecifier: refText,
         reason: "references browser globals but is missing the \"use client\" directive",
       });
     }
 
     if (isRealtimeModule(file)) {
       // Realtime modules must not touch browser globals at module scope.
-      // A `"use client"` directive is required, and any direct global access
-      // must be guarded (e.g. `typeof window !== "undefined"`) or deferred
-      // into effects. We flag unguarded top-level references here.
-      const unguarded = BROWSER_GLOBALS.some((name) => {
+      for (const name of BROWSER_GLOBALS) {
         const guarded = new RegExp(
           `typeof\\s+${name}\\s*!==?\\s*["']undefined["']`,
         ).test(source);
-        return !guarded && new RegExp(`(^|[^\\w.$])${name}([^\\w$]|$)`).test(source);
-      });
-      if (unguarded) {
-        violations.push({
-          file: rel,
-          reason:
-            "realtime module accesses browser globals without an SSR-safe guard (typeof window !== \"undefined\")",
-        });
+const ref = new RegExp(`(^|[^\\w.$])${name}([^\\w$]|$)`);
+        if (!guarded && ref.test(source)) {
+          const found = findGlobalReferenceLine(source, name);
+          violations.push({
+            file: rel,
+            line: found?.line ?? 1,
+            importSpecifier: found ? `\`${name}\` at: ${found.text}` : `\`${name}\``,
+            reason:
+              "realtime module accesses browser globals without an SSR-safe guard (typeof window !== \"undefined\")",
+          });
+          break; // one violation per file is enough
+        }
       }
     }
   }
@@ -111,7 +181,9 @@ function main(): void {
   if (violations.length > 0) {
     console.error("[audit-client-boundaries] boundary violations found:");
     for (const v of violations) {
-      console.error(`  - ${v.file}: ${v.reason}`);
+const loc = `${v.file}:${v.line}`;
+      const detail = v.importSpecifier ? ` (${v.importSpecifier})` : "";
+      console.error(`  - ${loc}: ${v.reason}${detail}`);
     }
     process.exit(1);
   }

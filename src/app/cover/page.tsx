@@ -160,6 +160,7 @@ export default function CoverPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoaded, setCartLoaded] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
   const tour = useTour("cover");
 
   const initializedRef = useRef(false);
@@ -176,7 +177,7 @@ export default function CoverPage() {
   }, [searchParams]);
 
   // Sync state to URL params (debounced router.replace)
-  useCoverQueryParams({
+  const { rejectedKeys } = useCoverQueryParams({
     type: selectedType,
     amount: coverageAmount,
     duration: durationDays,
@@ -403,6 +404,27 @@ export default function CoverPage() {
           </div>
 
           <WrongNetworkBanner />
+
+          {rejectedKeys.length > 0 && !noticeDismissed && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-pm-amber/30 bg-pm-amber/[0.06] px-4 py-3 text-[13px] text-pm-amber"
+            >
+              <span>
+                Some link parameters were invalid and have been ignored (
+                <span className="font-mono">{rejectedKeys.join(", ")}</span>). Showing the default
+                page instead.
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss notice"
+                className="shrink-0 text-pm-amber/70 hover:text-pm-amber"
+                onClick={() => setNoticeDismissed(true)}
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {/* Stepper Progress Indicator */}
           <nav aria-label="Wizard progress" className="mb-8">
