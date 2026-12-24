@@ -12,7 +12,48 @@ try {
 const { chromium } = await import("@playwright/test");
 
 const origin = process.env.REALTIME_BENCHMARK_URL ?? "http://127.0.0.1:3000";
-const baseline = JSON.parse(await readFile(baselinePath, "utf8"));
+const baselinePath = new URL("../reports/realtime-benchmark-baseline.json", import.meta.url);
+
+let baselineRaw;
+try {
+  baselineRaw = JSON.parse(await readFile(baselinePath, "utf8"));
+} catch (err) {
+  console.error(`[benchmark] Failed to read baseline file at ${baselinePath.pathname}: ${err.message}`);
+  process.exit(1);
+}
+
+const REQUIRED_BUDGET_FIELDS = [
+  "medianCommitDurationMs",
+  "p95CommitDurationMs",
+  "longTaskCount",
+  "p98InteractionDurationMs",
+];
+
+function validateBaseline(parsed) {
+  if (parsed === null || typeof parsed !== "object") {
+    return "baseline must be a JSON object";
+  }
+  if (parsed.budgets === null || typeof parsed.budgets !== "object") {
+    return 'missing required field "budgets" (must be an object)';
+  }
+  for (const field of REQUIRED_BUDGET_FIELDS) {
+    const value = parsed.budgets[field];
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return `budgets.${field} must be a finite number (got ${JSON.stringify(value)})`;
+    }
+  }
+  return null;
+}
+
+const validationError = validateBaseline(baselineRaw);
+if (validationError) {
+  console.error(
+    `[benchmark] Malformed baseline file at ${baselinePath.pathname}: ${validationError}`
+  );
+  process.exit(1);
+}
+
+const baseline = baselineRaw;
 const routes = ["/", "/cover", "/provide"];
 const runs = Number(process.env.REALTIME_BENCHMARK_RUNS ?? 5);
 const outIndex = process.argv.indexOf("--out");

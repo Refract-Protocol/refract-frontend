@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   parseCoverQueryParams,
   serializeCoverQueryParams,
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
 } from "./coverQueryParams";
 
 describe("coverQueryParams", () => {
@@ -86,5 +88,42 @@ describe("coverQueryParams", () => {
     expect(parsedBack.amount).toBe(input.amount);
     expect(parsedBack.duration).toBe(input.duration);
     expect(parsedBack.flight).toBe(input.flight);
+  });
+});
+
+describe("coverQueryParams – pageSize validation", () => {
+  it("accepts a valid positive pageSize", () => {
+    const params = new URLSearchParams("pageSize=10");
+    expect(parseCoverQueryParams(params).pageSize).toBe(10);
+  });
+
+  it("falls back to the default when pageSize is 0", () => {
+    const params = new URLSearchParams("pageSize=0");
+    expect(parseCoverQueryParams(params).pageSize).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it("falls back to the default when pageSize is -1", () => {
+    const params = new URLSearchParams("pageSize=-1");
+    expect(parseCoverQueryParams(params).pageSize).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it("falls back to the default when pageSize is non-numeric", () => {
+    const params = new URLSearchParams("pageSize=abc");
+    expect(parseCoverQueryParams(params).pageSize).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it("falls back to the default when pageSize exceeds the maximum", () => {
+    const params = new URLSearchParams(`pageSize=${MAX_PAGE_SIZE + 1}`);
+    expect(parseCoverQueryParams(params).pageSize).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it("accepts a pageSize equal to the maximum", () => {
+    const params = new URLSearchParams(`pageSize=${MAX_PAGE_SIZE}`);
+    expect(parseCoverQueryParams(params).pageSize).toBe(MAX_PAGE_SIZE);
+  });
+
+  it("leaves pageSize undefined when the parameter is absent", () => {
+    const params = new URLSearchParams("");
+    expect(parseCoverQueryParams(params).pageSize).toBeUndefined();
   });
 });
