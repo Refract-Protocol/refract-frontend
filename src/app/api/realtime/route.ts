@@ -84,7 +84,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       duplex: "half",
       signal: req.signal,
     });
-  } catch (error) {
+} catch (error) {
+    console.error("[realtime] upstream fetch failed:", error);
     const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     const status = timeout ? 504 : 500;
     return new Response(JSON.stringify({ error: timeout ? "realtime_upstream_timeout" : "realtime_upstream_error", topic, message: timeout ? "Realtime upstream timed out" : "Realtime upstream request failed" }), {
@@ -100,6 +101,11 @@ export async function GET(req: NextRequest): Promise<Response> {
         headers: { "content-type": "application/json", "cache-control": "no-store" },
       });
     }
+    console.error(
+      "[realtime] upstream returned a non-ok response:",
+      upstream.status,
+      upstream.statusText,
+    );
     return jsonError(502, "realtime_upstream_error");
   }
 
