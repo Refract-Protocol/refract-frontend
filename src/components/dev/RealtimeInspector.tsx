@@ -23,6 +23,7 @@ export interface RealtimeStateTransition {
 }
 
 const MAX_LOG_LENGTH = 100;
+const MAX_FRAME_BUFFER = 200;
 const MAX_STATE_HISTORY = 20;
 const MAX_PAYLOAD_CHARS = 500;
 const STATS_POLL_MS = 1000;
@@ -64,7 +65,9 @@ function appendBounded(
   next: RealtimeInspectorMessage,
 ): RealtimeInspectorMessage[] {
   const merged = [...prev, next];
-  return merged.length > MAX_LOG_LENGTH ? merged.slice(merged.length - MAX_LOG_LENGTH) : merged;
+  return merged.length > MAX_FRAME_BUFFER
+    ? merged.slice(merged.length - MAX_FRAME_BUFFER)
+    : merged;
 }
 
 function appendTransition(

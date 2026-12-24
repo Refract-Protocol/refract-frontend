@@ -38,3 +38,27 @@ export interface PolicyRealtimeEvent {
   /** Partial policy fields to merge into the cached entry. */
   changes?: Record<string, unknown>;
 }
+
+/**
+ * Single source of truth for the realtime topic identifiers.
+ * Wire names must stay stable; add new topics here and derive the runtime
+ * list below so the app route, hooks, and docs cannot drift apart.
+ */
+export type RealtimeTopic =
+  | "oracle"
+  | "claims"
+  | "policies"
+  | "notifications";
+
+/** Runtime list of every realtime topic, derived from {@link RealtimeTopic}. */
+export const REALTIME_TOPICS = [
+  "oracle",
+  "claims",
+  "policies",
+  "notifications",
+] as const satisfies readonly RealtimeTopic[];
+
+/** Type guard for validating an arbitrary string against the topic union. */
+export function isRealtimeTopic(value: string): value is RealtimeTopic {
+  return (REALTIME_TOPICS as readonly string[]).includes(value);
+}
