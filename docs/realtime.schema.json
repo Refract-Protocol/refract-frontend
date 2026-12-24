@@ -144,7 +144,7 @@
               "type": "object",
               "required": ["notificationId", "account", "kind", "title"],
               "properties": {
-                "notificationId": {
+"notificationId": {
                   "type": "string",
                   "description": "Unique identifier of the notification."
                 },
@@ -163,7 +163,7 @@
                 },
                 "body": {
                   "type": "string",
-                  "description": "Optional longer notification body."
+                  "description": "Optional free-form body. Intentionally excluded from the generated TypeScript types (scripts/gen-realtime-types.mjs) because the UI renders a localized title instead; consumers may still read it at runtime."
                 }
               },
               "additionalProperties": true
@@ -210,7 +210,7 @@
               "type": "object",
               "required": ["code", "message", "recoverable"],
               "properties": {
-                "code": {
+"code": {
                   "type": "string",
                   "description": "Machine-readable error code surfaced by the decoder."
                 },
@@ -225,7 +225,7 @@
                 "retryAfterMs": {
                   "type": "integer",
                   "minimum": 0,
-                  "description": "Optional delay in milliseconds before retrying."
+                  "description": "Optional retry hint. Intentionally excluded from the generated TypeScript types (scripts/gen-realtime-types.mjs) because reconnect backoff is owned by the client transport; consumers may still read it at runtime."
                 }
               },
               "additionalProperties": true

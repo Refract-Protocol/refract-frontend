@@ -69,7 +69,6 @@ export function resolveNetwork(raw: string | undefined): StellarNetworkConfig {
 export const ACTIVE_NETWORK = resolveNetwork(process.env.NEXT_PUBLIC_STELLAR_NETWORK);
 
 /** Back-compat aliases used by display surfaces (e.g. the transparency page). */
-export const STELLAR_NETWORK: StellarNetworkId = ACTIVE_NETWORK.id;
 export const NETWORK_LABEL: Record<StellarNetworkId, string> = {
   testnet: NETWORKS.testnet.label,
   futurenet: NETWORKS.futurenet.label,

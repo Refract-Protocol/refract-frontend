@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiRequest, isApiError } from "./client";
 import type { ApiSchemas } from "./generated";
 
 /** Types are generated from openapi/refract-api.yaml, which mirrors ClaimResult from refract-backend/src/claim/claim-result.ts. */
@@ -47,6 +47,10 @@ function normalizeClaimsResponse(response: RawClaimsResponse): PaginatedResponse
   return { items, nextCursor: response.nextCursor, hasMore };
 }
 
+function isNotFound(error: unknown): boolean {
+  return isApiError(error) && error.status === 404;
+}
+
 export function fetchHolderClaims(
   address: string,
   params: PaginationParams = {},
@@ -54,7 +58,14 @@ export function fetchHolderClaims(
 ): Promise<PaginatedResponse<ClaimRecord>> {
   return apiRequest<RawClaimsResponse>(`/claims/holder/${address}${buildPaginationQuery(params)}`, {
     signal,
-  }).then(normalizeClaimsResponse);
+  })
+    .then(normalizeClaimsResponse)
+    .catch((error: unknown) => {
+      if (isNotFound(error)) {
+        return { items: [], hasMore: false };
+      }
+      throw error;
+    });
 }
 
 export function fetchRecentClaims(
@@ -63,7 +74,14 @@ export function fetchRecentClaims(
 ): Promise<PaginatedResponse<ClaimRecord>> {
   return apiRequest<RawClaimsResponse>(`/claims/recent${buildPaginationQuery(params)}`, {
     signal,
-  }).then(normalizeClaimsResponse);
+  })
+    .then(normalizeClaimsResponse)
+    .catch((error: unknown) => {
+      if (isNotFound(error)) {
+        return { items: [], hasMore: false };
+      }
+      throw error;
+    });
 }
 
 /** Types are generated from openapi/refract-api.yaml, which mirrors ClaimService.getStats()'s response in refract-backend. */

@@ -14,21 +14,61 @@ export const API_BASE_URL = env.NEXT_PUBLIC_API_URL;
 /** Active data source mode, resolved via the shared helper in dataSource.ts. */
 export const DATA_SOURCE = getDataSource();
 
-export class ApiError extends Error {
-  status?: number;
+/** Sentinel status used when the request never reached the server. */
+export const NETWORK_ERROR_STATUS = 0;
+
+export interface ApiErrorOptions {
+  status: number;
   code?: string;
   cause?: unknown;
+}
 
-  constructor(
-    message: string,
-    options: { status?: number; code?: string; cause?: unknown } = {},
-  ) {
+/**
+ * Error thrown by the API client. Always carries an HTTP status, or
+ * `NETWORK_ERROR_STATUS` (0) when the request failed before a response
+ * was received.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly cause?: unknown;
+
+  constructor(message: string, options: ApiErrorOptions) {
     super(message);
     this.name = 'ApiError';
     this.status = options.status;
     this.code = options.code;
     this.cause = options.cause;
   }
+}
+
+/** Alias kept for callers that specifically catch unreachable-backend errors. */
+export class ApiUnreachableError extends ApiError {
+  constructor(message: string, options: Omit<ApiErrorOptions, 'status'> = {}) {
+    super(message, { ...options, status: NETWORK_ERROR_STATUS });
+    this.name = 'ApiUnreachableError';
+  }
+}
+
+/** Narrow an unknown thrown value to an ApiError. */
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
+/** Construct an ApiError for a failed HTTP response. */
+export function createApiError(
+  message: string,
+  options: ApiErrorOptions,
+): ApiError {
+  return new ApiError(message, options);
+}
+
+/** Construct an ApiUnreachableError for a network-level failure. */
+export function createApiUnreachableError(
+  message: string,
+  options: Omit<ApiErrorOptions, 'status'> = {},
+): ApiUnreachableError {
+  return new ApiUnreachableError(message, options);
 }
 
 export interface RequestOptions extends RequestInit {
@@ -51,8 +91,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       },
     });
   } catch (cause) {
-    const detail = cause instanceof Error ? cause.message : String(cause);
-    throw new ApiError(
+const detail = cause instanceof Error ? cause.message : String(cause);
+    throw createApiUnreachableError(
       `Network request to ${url} failed: ${detail}`,
       { code: 'NETWORK_ERROR', cause },
     );
@@ -84,7 +124,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     } else if (!bodySnippet && response.statusText) {
       message = `${message} (${response.statusText})`;
     }
-    throw new ApiError(message, { status: response.status, code });
+    throw createApiError(message, { status: response.status, code });
   }
 
   if (response.status === 204) {
@@ -94,7 +134,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   try {
     return (await response.json()) as T;
   } catch (cause) {
-    throw new ApiError(
+    throw createApiError(
       `Failed to parse response from ${url}`,
       { status: response.status, code: 'PARSE_ERROR', cause },
     );

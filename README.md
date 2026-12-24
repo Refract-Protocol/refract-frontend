@@ -41,9 +41,14 @@ npm run dev      # http://localhost:3000
 Data is fetched from `refract-backend` over REST (default `http://localhost:4001`,
 configurable via `NEXT_PUBLIC_API_URL`). On top of that REST path the app has an
 **optional realtime layer** (`src/lib/realtime/`) that can push updates over a
-WebSocket instead of polling. Realtime is **off by default** and gated behind
-feature flags (`public/flags.json`); when it is disabled, unavailable, or the
-connection drops, the app transparently falls back to the REST path — so the
+WebSocket or SSE instead of polling. The transports wired into the client entry
+(`src/app/realtime-topics.ts`) are **WebSocket** (`src/lib/realtime/transports/websocket.ts`)
+and **SSE** (`src/lib/realtime/transports/sse.ts`), both implementing the
+`RealtimeTransport` interface in `src/lib/realtime/transports/types.ts`. A
+long-poll transport exists at `src/lib/realtime/transports/longPoll.ts` but is
+**not bundled into the client entry**. Realtime is **off by default** and gated
+behind feature flags (`public/flags.json`); when it is disabled, unavailable, or
+the connection drops, the app transparently falls back to the REST path — so the
 REST API remains the source of truth. See
 [`docs/realtime/`](./docs/realtime/) for the topic contract, connection
 lifecycle, fallback semantics, flag matrix, and the operational runbook.
