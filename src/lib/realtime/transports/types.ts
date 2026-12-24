@@ -8,7 +8,29 @@ export interface ConnectContext {
 export interface TransportCloseEvent {
   code: number;
   reason: string;
+  /**
+   * True when the transport has exhausted its reconnect budget and will not
+   * attempt to reconnect on its own. The connection is now in the terminal
+   * `disconnected` status until a manual `connect()`/retry is issued.
+   */
+  exhausted?: boolean;
 }
+
+/**
+ * Lifecycle status reported by a realtime transport.
+ *
+ * - `connecting`: initial connection attempt in progress.
+ * - `open`: connected and streaming.
+ * - `reconnecting`: a reconnect attempt is in progress (or scheduled).
+ * - `disconnected`: terminal state — the reconnect budget is spent and the
+ *   transport will not retry on its own. Remains `disconnected` until a
+ *   manual `connect()`/retry is issued.
+ */
+export type TransportStatus =
+  | "connecting"
+  | "open"
+  | "reconnecting"
+  | "disconnected";
 
 export interface TransportCloseInfo extends TransportCloseEvent {
   /** The server rejected our credentials; reconnecting will not help. */
@@ -32,6 +54,13 @@ export interface TransportCallbacks {
   onError?(error: TransportError): void;
   /** Called once when the transport stops on its own. Not called after `disconnect()`. */
   onClose(event: TransportCloseEvent): void;
+  /**
+   * Called whenever the transport's lifecycle status changes. Transports that
+   * implement a reconnect loop MUST emit `disconnected` (with
+   * `TransportCloseEvent.exhausted` set on the accompanying `onClose`) once
+   * the retry budget is spent, so consumers can surface a manual retry.
+   */
+  onStatus?(status: TransportStatus): void;
 }
 
 export interface TransportError {
