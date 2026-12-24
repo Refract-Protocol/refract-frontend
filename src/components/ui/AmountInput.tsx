@@ -126,7 +126,9 @@ export function AmountInput({
   }
 
   function handleChange(next: string) {
-    onValueChange(clampDecimals(next));
+    const clamped = clampDecimals(next);
+    if (clamped === value) return;
+    onValueChange(clamped);
   }
 
   function handlePreset(amount: number) {
