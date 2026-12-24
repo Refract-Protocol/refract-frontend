@@ -66,6 +66,18 @@ const wallet = useStoreSelector(walletStore, (s) => s);
   to avoid hydration mismatches.
 - Review checklist: reject any PR that subscribes to a whole store object.
 
+## Pre-commit hook
+
+The Husky pre-commit hook (`.husky/pre-commit`) keeps commits fast by only
+checking what you are about to commit:
+
+- `lint-staged` runs ESLint and Prettier on staged files.
+- A TypeScript type-check (`npm run typecheck`) runs against the project.
+
+Lint or type errors block the commit. The full Vitest suite is not run on
+every commit — it runs in CI. Run `npm test` locally when you want the full
+suite before pushing.
+
 ## Testing realtime hooks
 
 Use the in-memory fake transport (`@/lib/realtime/testing`) instead of hand-rolled WebSocket mocks. See [docs/realtime.md](docs/realtime.md).

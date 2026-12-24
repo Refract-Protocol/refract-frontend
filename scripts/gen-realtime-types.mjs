@@ -163,9 +163,37 @@ if (check) {
     }
   }
   if (!process.exitCode) {
+    let previous = "";
+    try {
+      previous = readFileSync(outPath, "utf8");
+    } catch {
+      /* file does not yet exist */
+    }
     writeFileSync(outPath, output);
     writeFileSync(indexPath, indexOutput);
     console.log(`Generated ${outPath}`);
     console.log(`Generated ${indexPath}`);
+    if (previous !== output) {
+      const parseTypes = (src) => {
+        const map = new Map();
+        const re = /^export (?:interface|type) ([A-Za-z_$][\w$]*)\b[\s\S]*?(?=^export |\s*$)/gm;
+        let m;
+        while ((m = re.exec(src))) map.set(m[1], m[0].trim());
+        return map;
+      };
+      const before = parseTypes(previous);
+      const after = parseTypes(output);
+      const added = [...after.keys()].filter((n) => !before.has(n));
+      const removed = [...before.keys()].filter((n) => !after.has(n));
+      const modified = [...after.keys()].filter(
+        (n) => before.has(n) && before.get(n) !== after.get(n)
+      );
+      if (added.length || removed.length || modified.length) {
+        console.log("Realtime type changes:");
+        if (added.length) console.log(`  added: ${added.join(", ")}`);
+        if (removed.length) console.log(`  removed: ${removed.join(", ")}`);
+        if (modified.length) console.log(`  modified: ${modified.join(", ")}`);
+      }
+    }
   }
 }
