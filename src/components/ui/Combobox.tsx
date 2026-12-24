@@ -317,17 +317,71 @@ export function useCombobox({
   };
 }
 
-export interface ComboboxProps extends UseComboboxOptions {
-  /** Accessible label for the input. */
-  label?: string;
-  placeholder?: string;
-  className?: string;
-  /** Message shown when the filtered option list is empty. */
-  emptyMessage?: string;
+// ---------------------------------------------------------------------------
+// Live-region announcement hook
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns a debounced announcement string for the live region.
+ *
+ * Rules:
+ * - Returns an empty string while the listbox is closed (no announcement).
+ * - After the debounce delay settles, returns "No results" (0 matches) or
+ *   "N results available" (N > 0 matches).
+ * - The delay prevents firing on every keystroke; 350 ms is long enough to
+ *   avoid interrupting fast typists while still feeling responsive.
+ */
+function useResultAnnouncement(
+  filteredCount: number,
+  isOpen: boolean,
+  delayMs = 350,
+): string {
+  const [announcement, setAnnouncement] = useState("");
+
+  useEffect(() => {
+    // Never announce when the list is closed.
+    if (!isOpen) {
+      setAnnouncement("");
+      return;
+    }
+
+    const id = setTimeout(() => {
+      setAnnouncement(
+        filteredCount === 0
+          ? "No results"
+          : `${filteredCount} result${filteredCount === 1 ? "" : "s"} available`,
+      );
+    }, delayMs);
+
+    return () => clearTimeout(id);
+  }, [filteredCount, isOpen, delayMs]);
+
+  return announcement;
 }
+
+// ---------------------------------------------------------------------------
+// Styled Combobox component
+// ---------------------------------------------------------------------------
+
+/** Requires either a visible `label` or an `aria-label` for screen readers. */
+type LabelRequirement =
+  | { label: string; "aria-label"?: string }
+  | { label?: never; "aria-label": string };
+
+export type ComboboxProps = LabelRequirement &
+  UseComboboxOptions & {
+    placeholder?: string;
+    className?: string;
+    /** Message shown when the filtered option list is empty. */
+    emptyMessage?: string;
+  };
 
 /**
  * Styled default rendering of the combobox using pm-input / pm-panel tokens.
+ *
+ * Announces the filtered result count to screen readers via a debounced
+ * `role="status"` live region. The count fires once per settled query and is
+ * silent when the listbox is closed.
  *
  * Usage:
  * ```tsx
@@ -351,6 +405,12 @@ export function Combobox({
   const listboxProps = combobox.getListboxProps();
   const listRef = useRef<HTMLUListElement | null>(null);
 
+  // Debounced live-region message — only active while the listbox is open.
+  const announcement = useResultAnnouncement(
+    combobox.filteredOptions.length,
+    combobox.isOpen,
+  );
+
   // Keep the active option scrolled into view during keyboard navigation.
   useEffect(() => {
     if (!combobox.isOpen || combobox.activeIndex < 0) return;
@@ -359,6 +419,13 @@ export function Combobox({
       | undefined;
     el?.scrollIntoView?.({ block: "nearest" });
   }, [combobox.activeIndex, combobox.isOpen]);
+
+  // Resolve the aria-label to forward to the input when no visible label is
+  // provided. It lives in hookOptions via the spread but TypeScript needs the
+  // explicit cast because the discriminated union isn't narrowed after spread.
+  const ariaLabel = !label
+    ? (hookOptions as { "aria-label": string })["aria-label"]
+    : undefined;
 
   return (
     <div className={["relative", className].filter(Boolean).join(" ")}>
@@ -370,12 +437,33 @@ export function Combobox({
           {label}
         </label>
       )}
+
       <input
         {...inputProps}
         type="text"
         placeholder={placeholder}
         className="pm-input w-full"
+        aria-label={ariaLabel}
       />
+
+      {/*
+       * Visually hidden live region.
+       * - role="status" implies aria-live="polite" and aria-atomic="true",
+       *   which is exactly what we want: announce the settled count as a
+       *   single atomic string without interrupting speech.
+       * - Rendered unconditionally so the browser keeps the element in the
+       *   accessibility tree; only its text content changes.
+       * - sr-only is Tailwind's standard visually-hidden utility.
+       */}
+      <span
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {announcement}
+      </span>
+
       {combobox.isOpen && (
         <ul
           {...listboxProps}
