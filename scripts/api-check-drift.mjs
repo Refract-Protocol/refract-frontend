@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
+  mkdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -19,7 +20,6 @@ import { join } from "node:path";
 const SPEC = "openapi/refract-api.yaml";
 const COMMITTED = "src/lib/api/generated/schema.d.ts";
 const CACHE_DIR = ".api-drift-cache";
-
 let specStat;
 try {
   specStat = statSync(SPEC);
@@ -30,7 +30,8 @@ try {
   );
   process.exit(1);
 }
-const CACHE_KEY = specStat.mtimeMs.toString(36);
+const specMtime = specStat.mtimeMs;
+const CACHE_KEY = specMtime.toString(36);
 const CACHE_FILE = join(CACHE_DIR, `${CACHE_KEY}.d.ts`);
 
 let generated;
@@ -55,9 +56,7 @@ if (existsSync(CACHE_FILE)) {
   generated = readFileSync(fresh, "utf8");
   try {
     if (!existsSync(CACHE_DIR)) {
-      // mkdirSync is not imported; use execFileSync to create the directory
-      // portably rather than adding an import for a one-time call.
-      execFileSync("mkdir", ["-p", CACHE_DIR], { stdio: "ignore" });
+      mkdirSync(CACHE_DIR, { recursive: true });
     }
     writeFileSync(CACHE_FILE, generated);
   } catch {

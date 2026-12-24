@@ -5,6 +5,7 @@ import { Card, RelativeDate } from "@/components/ui";
 import { usePoolActivity } from "@/hooks/usePoolActivity";
 import { formatAmount } from "@/lib/format";
 import type { RealtimeStatus } from "@/lib/realtime/client";
+import type { PoolActivityEvent } from "@/lib/realtime/topics";
 
 const KIND_LABEL = {
   deposit: "Deposit",
@@ -20,7 +21,19 @@ const STATUS_COPY: Partial<Record<RealtimeStatus, string>> = {
 
 const POOL_SHARE_DECIMALS = 7;
 
-export function PoolActivityFeed() {
+const ActivityRow = memo(function ActivityRow({ event }: { event: PoolActivityEvent }) {
+  return (
+    <li className="flex items-center justify-between text-xs text-pm-text/70">
+      <span>
+        {KIND_LABEL[event.kind]}
+        {event.sizeBucket ? ` · ${event.sizeBucket}` : ""}
+      </span>
+      <RelativeDate target={event.at} />
+    </li>
+  );
+});
+
+function PoolActivityFeedComponent() {
   const { feed, presence, status } = usePoolActivity();
   const notice = STATUS_COPY[status];
 
@@ -45,15 +58,7 @@ export function PoolActivityFeed() {
         <p className="text-xs text-pm-text/40">No recent activity.</p>
       ) : (
         <ul className="flex flex-col gap-2" data-testid="pool-activity-feed">
-          {feed.map((e) => (
-            <li key={e.id} className="flex items-center justify-between text-xs text-pm-text/70">
-              <span>
-                {KIND_LABEL[e.kind]}
-                {e.sizeBucket ? ` · ${e.sizeBucket}` : ""}
-              </span>
-              <RelativeDate target={e.at} />
-            </li>
-          ))}
+          {feed.map((event) => <ActivityRow key={event.id} event={event} />)}
         </ul>
       )}
     </Card>
