@@ -59,7 +59,7 @@ export function fuzzySearchIndexed<T>(
   const trimmed = query.trim();
 
   if (trimmed.length === 0) {
-    return index.entries.map(({ item }) => ({ item, score: 0, matches: [] }));
+return index.entries.map(({ item }) => ({ item, score: 0, matches: [] }));
   }
 
   const pattern = buildPattern(trimmed);

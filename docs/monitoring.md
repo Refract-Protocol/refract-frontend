@@ -1,9 +1,11 @@
 # Error monitoring (Sentry)
 
-Runtime errors are reported with `@sentry/nextjs` (client, server and edge runtimes, plus the
-`src/app/error.tsx` and `src/app/global-error.tsx` boundaries, tagged `boundary: app-error` /
-`global-error`). Sentry is a complete no-op when `NEXT_PUBLIC_SENTRY_DSN` is unset, so local
-development, forks and CI need no configuration.
+Runtime errors are reported with `@sentry/nextjs` in the browser, Node.js and edge runtimes.
+`src/instrumentation.ts` dynamically imports the server config when `NEXT_RUNTIME` is `nodejs`
+and the edge config when it is `edge`. Next.js loads the client config in the browser. The
+instrumentation does not explicitly initialize Sentry for the app error boundary files. Each
+config enables reporting only when `NEXT_PUBLIC_SENTRY_DSN` is set and the selected environment
+is not `development`.
 
 ## Environment variables
 
@@ -25,7 +27,10 @@ Source maps are uploaded during `next build` only when `SENTRY_AUTH_TOKEN`, `SEN
 ## Environment tagging
 
 `environment` = `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, else `NODE_ENV`. Reporting is disabled when the
-environment is `development`. CI builds set `production` on `main` and `ci` otherwise.
+environment is `development`. All three configs set `tracesSampleRate` to `0.1`; they do not
+configure an environment-specific sampling rate. CI environment tagging depends on the values
+provided to the build and runtime; the configs do not set `production` on `main` or `ci` on other
+branches themselves.
 
 ## Releases
 
@@ -43,9 +48,10 @@ Three files at the repo root initialise Sentry for each Next.js runtime:
 | `sentry.server.config.ts` | Node.js (server components, API routes) | At server start |
 | `sentry.edge.config.ts` | Edge (middleware, edge API routes) | At edge-worker start |
 
-All three call `Sentry.init` with the same options, including `beforeSend` imported
-from `src/lib/monitoring/scrub.ts`. Sentry is a no-op in all three unless
-`NEXT_PUBLIC_SENTRY_DSN` is set and the environment is not `development`.
+All three call `Sentry.init` with the same options: DSN, environment, release, enabled condition,
+`tracesSampleRate: 0.1`, `sendDefaultPii: false`, and `beforeSend` imported from
+`src/lib/monitoring/scrub.ts`. Release uses `NEXT_PUBLIC_SENTRY_RELEASE` when present; fallback
+release values are configured by `next.config.js`.
 
 When adding a new error path, check which runtime it runs in and confirm that the
 corresponding config file already passes `beforeSend`. Because all three files
@@ -55,17 +61,21 @@ simultaneously across browser, server, and edge.
 ## Data scrubbing
 
 A single `beforeSend` (`src/lib/monitoring/scrub.ts`) runs in all three runtimes. `sendDefaultPii`
-is off and session replay is not enabled.
+is off. These configs do not configure session replay.
 
 **Kept:** Stellar public keys (`G` + 55 characters; public on-chain data), error messages and
 stack traces.
 
 **Redacted / removed:**
-- Stellar secret seeds (`S` + 55 characters) anywhere in the event, replaced with `[Filtered]`
-- `Authorization`, `Cookie` and `Set-Cookie` request headers; request cookies
-- Request bodies
-- URL query strings (request URL, query string, and breadcrumb URLs)
+- Stellar secret seeds (`S` + 55 base32 characters) in recursively traversed string values, replaced with `[Filtered]` (object traversal stops beyond depth 8)
+- `Authorization`, `Cookie` and `Set-Cookie` request headers, replaced with `[Filtered]`; request cookies and request body (`data`) are removed
+- Request `query_string` and query/fragment portions of request URLs
+- Query/fragment portions of breadcrumb `url`, `from` and `to` values
 - User email and IP address
+
+The scrubber does not remove query strings from arbitrary event strings or every breadcrumb field.
+If malformed input or an unexpected scrubber error occurs, the original event is returned; a
+warning is emitted or attached as a production breadcrumb when possible.
 
 ## Sentry initialisation entry points
 
