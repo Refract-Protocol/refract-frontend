@@ -52,7 +52,7 @@ interface FallbackOptions<T> {
  */
 export async function queryFnWithFixtureFallback<T>(
   fetcher: () => Promise<T>,
-  fixture: () => T,
+  fixture: () => T | Promise<T>,
   { signal, fallbackOnAnyError = false, isEmpty, errorMessage = "Failed to load data" }: FallbackOptions<T> = {}
 ): Promise<FixtureResult<T>> {
   const fallbackEnabled = env.useFixtureFallback && env.isProduction === false;
@@ -66,18 +66,20 @@ export async function queryFnWithFixtureFallback<T>(
     const data = await fetcher();
     if (isEmpty?.(data)) {
       if (!fallbackEnabled) return { data, isFixture: false, error: null };
-      const fallbackError = reportFallbackError(
+const fallbackError = reportFallbackError(
         new Error("Empty response, substituting fixture data"),
         "Empty response, substituting fixture data"
       );
-      return { data: fixture(), isFixture: true, error: null, fallbackError };
+      console.error("[fixture-fallback] Empty response, substituting fixture data");
+      return { data: await fixture(), isFixture: true, error: null, fallbackError };
     }
     return { data, isFixture: false, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;
     if (fallbackEnabled && (fallbackOnAnyError || err instanceof ApiUnreachableError)) {
-      const fallbackError = reportFallbackError(err, "Query failed, substituting fixture data");
-      return { data: fixture(), isFixture: true, error: null, fallbackError };
+const fallbackError = reportFallbackError(err, "Query failed, substituting fixture data");
+      console.error("[fixture-fallback] Query failed, substituting fixture data:", err);
+      return { data: await fixture(), isFixture: true, error: null, fallbackError };
     }
     return { data: null, isFixture: false, error: err instanceof Error ? err.message : errorMessage };
   }
