@@ -56,7 +56,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@next/bundle-analyzer": "^14.2.5",
+    "@next/bundle-analyzer": "^16.5.3",
     "@playwright/test": "^1.45.0",
     "@size-limit/file": "^14.2.0",
     "@testing-library/jest-dom": "^6.4.6",
