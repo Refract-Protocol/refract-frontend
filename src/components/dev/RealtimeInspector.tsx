@@ -110,9 +110,11 @@ export function RealtimeInspector() {
   const [view, setView] = useState<'raw' | 'merged' | 'errors'>('raw');
   const [open, setOpen] = useState(false);
   const [cacheStats, setCacheStats] = useState(() => getCacheStats());
+  const [stateHistory, setStateHistory] = useState<RealtimeStateTransition[]>([]);
+  const [healthSnapshot, setHealthSnapshot] = useState(() => realtimeClient.health.getSnapshot());
   const counterRef = useRef(0);
   const health = useRealtimeHealth();
-  const currentState = health?.status ?? 'unknown';
+  const currentState = health.status;
 
   useEffect(() => {
     if (!isDev()) return;
@@ -187,6 +189,13 @@ export function RealtimeInspector() {
     if (!isDev()) return;
     const id = setInterval(() => setCacheStats(getCacheStats()), STATS_POLL_MS);
     return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!isDev()) return;
+    return realtimeClient.health.subscribe(() => {
+      setHealthSnapshot(realtimeClient.health.getSnapshot());
+    });
   }, []);
 
   const snapshot = useMemo(() => messages.slice(), [messages]);
@@ -265,6 +274,27 @@ export function RealtimeInspector() {
         <span>Cache hits: {cacheStats.hits}</span>
         <span>misses: {cacheStats.misses}</span>
         <span>size: {cacheStats.size}</span>
+      </div>
+      <div
+        data-testid="realtime-inspector-connection-stats"
+        style={{
+          display: 'flex',
+          gap: 12,
+          padding: '4px 8px',
+          borderBottom: '1px solid #333',
+          opacity: 0.85,
+        }}
+      >
+        <span>attempts: {healthSnapshot.attemptCount}</span>
+        <span>
+          uptime:{' '}
+          {healthSnapshot.connectedAt !== null
+            ? `${Math.round((Date.now() - healthSnapshot.connectedAt) / 1000)}s`
+            : healthSnapshot.sessionUptimeMs !== null
+              ? `last ${Math.round(healthSnapshot.sessionUptimeMs / 1000)}s`
+              : '—'}
+        </span>
+        <span>transport: {healthSnapshot.transport}</span>
       </div>
       {open && (
         <div style={{ overflowY: 'auto', padding: 6 }}>
