@@ -171,6 +171,9 @@ export function DataTable<T>({
     );
   }
 
+  // Only show the empty slot when there are genuinely zero rows. A page that
+  // was clamped back into range after the total shrank will still have rows,
+  // so it must never fall through to the empty state.
   if (rows.length === 0) {
     return <div className={className}>{empty}</div>;
   }
