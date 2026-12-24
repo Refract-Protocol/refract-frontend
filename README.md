@@ -58,11 +58,14 @@ Other environment variables:
 
 All `NEXT_PUBLIC_*` variables are validated once at startup by `src/lib/env.ts`; a malformed value
 fails fast with a message naming the variable and what was expected. Read env through `env`, not
-`process.env`. Copy `.env.example` to `.env.local` to get started.
+`process.env`. **`.env.example` is the source of truth for the full list of required and optional
+environment variables** — copy it to `.env.local` (`cp .env.example .env.local`) and fill in the
+placeholders to get started.
 
-- `NEXT_PUBLIC_STELLAR_NETWORK` — `testnet` (default), `futurenet` or `mainnet`. Drives
-  the Navbar network badge, explorer links and Horizon URL (`src/lib/network.ts`). An
-  unrecognized value fails the build.
+- `NEXT_PUBLIC_NETWORK` — `testnet` (default), `futurenet` or `mainnet`. Drives the Navbar network
+  badge, explorer links and Horizon URL (`src/lib/network.ts`). An unrecognized value fails the build.
+- `NEXT_PUBLIC_USE_FIXTURE_FALLBACK` — `true`/`false` (default `false`). When enabled, data hooks fall
+  back to bundled fixture data if the REST API is unreachable.
 - `NEXT_PUBLIC_POOL_CONTRACT_ID` / `NEXT_PUBLIC_POLICY_CONTRACT_ID` — Refract contract IDs
   used to filter the Dashboard's Transaction History (read client-side from public Horizon
   `/accounts/{address}/operations`, paged by cursor, retried with backoff on 429/5xx). When

@@ -6,73 +6,10 @@
 import {
   __setTransportFactory,
   realtimeClient,
-  type RealtimeTransport,
 } from "../client";
-import type { RealtimeTopic, TopicPayload } from "../contract";
+import { FakeTransport } from "./fakeSocket";
 
-type Listener = (event: { data?: unknown }) => void;
-
-export class FakeTransport implements RealtimeTransport {
-  readonly sent: string[] = [];
-  closed = false;
-  private listeners: Record<string, Listener[]> = { open: [], message: [], close: [], error: [] };
-
-  addEventListener(type: "open" | "message" | "close" | "error", listener: Listener): void {
-    this.listeners[type].push(listener);
-  }
-
-  send(data: string): void {
-    this.sent.push(data);
-  }
-
-  close(): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.fire("close");
-  }
-
-  private fire(type: string, event: { data?: unknown } = {}): void {
-    [...this.listeners[type]].forEach((l) => l(event));
-  }
-
-  get listenerCount(): number {
-    return Object.values(this.listeners).reduce((n, l) => n + l.length, 0);
-  }
-
-  /** Force the connection open. */
-  open(): void {
-    this.fire("open");
-  }
-
-  /** Emit a push event; the payload type is derived from the contract. */
-  emit<K extends RealtimeTopic>(topic: K, payload: TopicPayload<K>): void {
-    this.fire("message", { data: JSON.stringify({ topic, payload }) });
-  }
-
-  /** Emit a raw server frame (responses, errors, malformed data). */
-  emitRaw(frame: unknown): void {
-    this.fire("message", { data: typeof frame === "string" ? frame : JSON.stringify(frame) });
-  }
-
-  respond(id: number, response: unknown): void {
-    this.emitRaw({ id, response });
-  }
-
-  fail(id: number, code: string, message: string): void {
-    this.emitRaw({ id, error: { code, message } });
-  }
-
-  /** Force a transport error (the client closes and schedules a reconnect). */
-  error(): void {
-    this.fire("error");
-  }
-
-  /** Simulate a server-side drop. */
-  drop(): void {
-    this.closed = true;
-    this.fire("close");
-  }
-}
+export { FakeTransport } from "./fakeSocket";
 
 export interface FakeRealtime {
   /** Every transport the client opened, in order. */
