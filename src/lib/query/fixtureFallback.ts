@@ -71,7 +71,7 @@ const fallbackError = reportFallbackError(
         "Empty response, substituting fixture data"
       );
       console.error("[fixture-fallback] Empty response, substituting fixture data");
-      return { data: await fixture(), isFixture: true, error: null, fallbackError };
+return { data: await fixture(), isFixture: true, error: null, fallbackError };
     }
     return { data, isFixture: false, error: null };
   } catch (err) {
@@ -79,7 +79,7 @@ const fallbackError = reportFallbackError(
     if (fallbackEnabled && (fallbackOnAnyError || err instanceof ApiUnreachableError)) {
 const fallbackError = reportFallbackError(err, "Query failed, substituting fixture data");
       console.error("[fixture-fallback] Query failed, substituting fixture data:", err);
-      return { data: await fixture(), isFixture: true, error: null, fallbackError };
+return { data: await fixture(), isFixture: true, error: null, fallbackError };
     }
     return { data: null, isFixture: false, error: err instanceof Error ? err.message : errorMessage };
   }
