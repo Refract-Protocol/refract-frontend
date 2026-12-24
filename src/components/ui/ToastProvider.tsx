@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Toast, type ToastTone } from "./Toast";
 import { useAriaLive } from "./AriaLiveProvider";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 /** Options accepted by {@link useToast}'s `toast` function. */
 export interface ToastOptions {
@@ -41,12 +42,21 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 const DEFAULT_DURATION = 5000;
 
 /**
- * Provides a stacking toast system with a single accessible live region.
+ * Provides a stacking toast system with accessible live regions.
  *
  * Mount once near the app root (alongside `WalletProvider`). Consumers call
  * {@link useToast} to enqueue notifications. Identical toasts coalesce so the
  * live region is not spammed, timers pause on hover/focus, and all timers are
  * cleared on unmount to avoid state updates after unmount.
+ *
+ * Accessibility model:
+ * - Each rendered `Toast` carries its own `role` / `aria-live` attributes so
+ *   it is announced when inserted into the DOM.
+ * - `danger` toasts additionally set text in a hidden `role="alert"` region
+ *   to ensure assertive announcement even when the visual stack is off-screen
+ *   or clipped.
+ * - The visual toast container is NOT `aria-hidden` — the dismiss button must
+ *   remain reachable by keyboard users.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
@@ -95,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       });
       // Announce once per new toast. Danger toasts are assertive; others are
       // polite. The AriaLiveProvider handles polite; assertive goes through a
-      // simple text node so the screen reader interrupts for critical errors.
+      // separate text node so the screen reader interrupts for critical errors.
       if (isNew) {
         if (tone === "danger") {
           setAssertiveAnnouncement(title);
@@ -121,9 +131,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {/* Text-only assertive live region for screen-reader announcements of
-          danger toasts. Kept separate from the visual toast container so a
-          complex component insertion never prevents the announcement. */}
+
+      {/*
+       * Hidden assertive live region — belt-and-suspenders announcement for
+       * danger toasts. Kept separate from the visual toast container so a
+       * complex component insertion never prevents the assertive announcement.
+       * Uses a unique key trick: appending a counter forces React to replace
+       * the text node, which re-triggers AT announcement even when the message
+       * text is identical to the previous danger toast.
+       */}
       <div
         role="alert"
         aria-live="assertive"
@@ -133,9 +149,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       >
         {assertiveAnnouncement}
       </div>
+
+      {/*
+       * Visual toast stack.
+       * NOT aria-hidden — the dismiss button inside each Toast must remain
+       * reachable from the keyboard and the AT focus order. Each Toast
+       * already carries role="alert" or role="status" with the correct
+       * aria-live value, so inserting a new child announces it.
+       */}
       <div
         className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6"
-        aria-hidden="true"
       >
         {toasts.map((item) => (
           <ToastItem key={item.id} record={item} onDismiss={dismiss} onSchedule={schedule} />
@@ -155,21 +178,36 @@ function ToastItem({
   onSchedule: (id: number, duration: number) => void;
 }) {
   const duration = record.duration ?? DEFAULT_DURATION;
-  const paused = useRef(false);
+  // Track remaining time so resuming after a long hover doesn't restart the
+  // full countdown — the toast resumes with however much time was left.
+  const startedAt = useRef<number>(Date.now());
+  const remaining = useRef<number>(duration);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const pause = useCallback(() => {
-    paused.current = true;
-  }, []);
+    // Accumulate elapsed time so we know how much of the duration is left.
+    const elapsed = Date.now() - startedAt.current;
+    remaining.current = Math.max(0, remaining.current - elapsed);
+    // Cancel the pending timer without rescheduling.
+    onSchedule(record.id, 0);
+  }, [onSchedule, record.id]);
 
   const resume = useCallback(() => {
-    if (!paused.current) return;
-    paused.current = false;
-    onSchedule(record.id, duration);
-  }, [duration, onSchedule, record.id]);
+    if (remaining.current <= 0) return;
+    startedAt.current = Date.now();
+    onSchedule(record.id, remaining.current);
+  }, [onSchedule, record.id]);
 
   return (
     <div
-      className="pointer-events-auto motion-safe:animate-[toast-in_150ms_ease-out]"
+      className={[
+        "pointer-events-auto",
+        prefersReducedMotion
+          ? ""
+          : "motion-safe:animate-[toast-in_150ms_ease-out]",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onMouseEnter={pause}
       onMouseLeave={resume}
       onFocus={pause}

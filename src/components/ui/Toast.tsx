@@ -17,7 +17,11 @@ export interface ToastProps extends HTMLAttributes<HTMLDivElement> {
   title: string;
   /** Optional supporting copy. */
   description?: ReactNode;
-  /** Colour tone; `danger` is announced assertively. */
+  /**
+   * Colour tone — also controls the ARIA live semantics:
+   * - `danger` → `role="alert"` (assertive, interrupts the screen reader)
+   * - all others → `role="status"` (polite, waits for a pause in speech)
+   */
   tone?: ToastTone;
   /** Optional action element (e.g. a retry button). */
   action?: ReactNode;
@@ -36,16 +40,32 @@ const toneClass: Record<ToastTone, string> = {
 /**
  * Presentational toast card. Layout, stacking and timers are owned by
  * {@link ToastProvider}; this component only renders a single entry.
+ *
+ * Accessibility:
+ * - `danger` toasts use `role="alert"` which implies `aria-live="assertive"` —
+ *   the screen reader interrupts to announce critical errors immediately.
+ * - All other tones use `role="status"` which implies `aria-live="polite"` —
+ *   the announcement waits for the current utterance to finish.
+ * - `aria-atomic="true"` ensures the full title + description is read as a
+ *   single unit rather than piecemeal.
+ * - The dismiss button has an explicit `aria-label` so icon-only buttons are
+ *   understood by all AT.
+ * - The timer is paused while the toast has keyboard focus or the pointer is
+ *   over it (handled by {@link ToastProvider}'s `ToastItem` wrapper).
  */
 export const Toast = forwardRef<HTMLDivElement, ToastProps>(function Toast(
   { title, description, tone = "neutral", action, onDismiss, className, ...rest },
   ref,
 ) {
+  // role="alert" implies aria-live="assertive"; role="status" implies
+  // aria-live="polite". Explicitly setting aria-live alongside role is
+  // redundant and can confuse some AT implementations, so we set only role.
+  const role = tone === "danger" ? "alert" : "status";
+
   return (
     <div
       ref={ref}
-      role={tone === "danger" ? "alert" : "status"}
-      aria-live={tone === "danger" ? "assertive" : "polite"}
+      role={role}
       aria-atomic="true"
       className={[
         "pm-panel pointer-events-auto flex w-full max-w-sm items-start gap-3 p-4 shadow-lg",
