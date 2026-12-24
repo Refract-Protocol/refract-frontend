@@ -135,6 +135,7 @@ export function ChartDonut({
         ref={canvasRef}
         role="img"
         aria-label={summary}
+        tabIndex={0}
         width={size}
         height={size}
       />

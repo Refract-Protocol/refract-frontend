@@ -48,6 +48,8 @@ export function useFocusTrap(
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
 
+      // Query the DOM on every Tab keydown so elements added after the trap
+      // was activated (e.g. async-loaded dialog content) are always included.
       const focusable = getFocusable(container);
       if (focusable.length === 0) {
         event.preventDefault();
