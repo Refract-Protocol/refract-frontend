@@ -1,7 +1,9 @@
 import type { Preview } from "@storybook/react";
+import { Providers } from "../src/app/providers";
 import "../src/app/globals.css";
 
 const preview: Preview = {
+  decorators: [(Story) => <Providers><Story /></Providers>],
   parameters: {
     controls: {
       matchers: {

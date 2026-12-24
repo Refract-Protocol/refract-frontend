@@ -102,13 +102,16 @@ const detail = cause instanceof Error ? cause.message : String(cause);
     let message = `Request to ${url} failed with status ${response.status}`;
     let code: string | undefined;
     let bodySnippet: string | undefined;
+    let bodyData: unknown;
     try {
-      const rawBody = await response.text();
+const rawBody = await response.text();
       if (rawBody) {
         bodySnippet = rawBody.slice(0, 200);
       }
+      let bodyData: unknown;
       try {
         const body = JSON.parse(rawBody);
+        bodyData = body;
         if (body && typeof body === 'object') {
           if (typeof body.message === 'string') message = body.message;
           if (typeof body.code === 'string') code = body.code;
@@ -124,7 +127,7 @@ const detail = cause instanceof Error ? cause.message : String(cause);
     } else if (!bodySnippet && response.statusText) {
       message = `${message} (${response.statusText})`;
     }
-    throw createApiError(message, { status: response.status, code });
+throw new ApiError(message, { status: response.status, code, cause: bodyData });
   }
 
   if (response.status === 204) {
