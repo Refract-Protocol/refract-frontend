@@ -88,6 +88,43 @@ body {
 ::-webkit-scrollbar-track { background: rgb(var(--pm-surface)); }
 ::-webkit-scrollbar-thumb { background: rgb(var(--pm-surface-3)); border-radius: 2px; }
 
+/* ── Skip navigation link ────────────────────────────────────────────────── */
+/*
+ * Visually hidden until focused so it doesn't clutter the layout, then
+ * renders as a branded pill matching the focus-ring used on Button. The link
+ * must be the first focusable element inside <body> (see src/app/layout.tsx)
+ * so a single Tab press brings it into view before any navbar item.
+ */
+.pm-skip-link {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  padding: 10px 20px;
+  background: rgb(var(--pm-violet));
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 0 0 var(--pm-r) 0;
+  text-decoration: none;
+  /* Hidden off-screen until focused */
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pm-skip-link:focus-visible {
+  clip: auto;
+  clip-path: none;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  outline: 2px solid rgb(var(--pm-violet));
+  outline-offset: 2px;
+}
+
 /* ── Layout utilities ────────────────────────────────────────────────────── */
 .pm-panel {
   background: rgb(var(--pm-surface));
