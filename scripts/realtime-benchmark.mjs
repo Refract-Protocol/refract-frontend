@@ -1,8 +1,18 @@
-import { chromium } from "@playwright/test";
-import { readFile, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+
+const baselinePath = new URL("../reports/realtime-benchmark-baseline.json", import.meta.url);
+try {
+  await access(baselinePath, constants.R_OK);
+} catch {
+  console.error("Realtime benchmark requires reports/realtime-benchmark-baseline.json.");
+  process.exit(1);
+}
+
+const { chromium } = await import("@playwright/test");
 
 const origin = process.env.REALTIME_BENCHMARK_URL ?? "http://127.0.0.1:3000";
-const baseline = JSON.parse(await readFile(new URL("../reports/realtime-benchmark-baseline.json", import.meta.url), "utf8"));
+const baseline = JSON.parse(await readFile(baselinePath, "utf8"));
 const routes = ["/", "/cover", "/provide"];
 const runs = Number(process.env.REALTIME_BENCHMARK_RUNS ?? 5);
 const outIndex = process.argv.indexOf("--out");
