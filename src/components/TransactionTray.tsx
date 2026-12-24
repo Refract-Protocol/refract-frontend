@@ -66,7 +66,7 @@ export function TransactionTray() {
             getKey={(t) => t.id}
             renderItem={(t) => (
               <div className="flex h-full items-center justify-between gap-3 text-xs">
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="font-semibold text-pm-text">
                     {TYPE_LABEL[t.type]} · {formatUsd(t.amount)}
                   </div>
@@ -88,9 +88,33 @@ export function TransactionTray() {
                     {t.demo && " · demo"}
                   </div>
                 </div>
-                <span className={`shrink-0 capitalize ${STATUS_CLASS[t.status]}`} title={t.error}>
-                  {t.status}
-                </span>
+                {t.status === "cancelled" ? (
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className={`capitalize ${STATUS_CLASS[t.status]}`}>cancelled</span>
+                    {t.onRetry && (
+                      <button
+                        type="button"
+                        onClick={t.onRetry}
+                        className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-pm-violet hover:bg-pm-violet/10"
+                      >
+                        Retry
+                      </button>
+                    )}
+                    {t.onDismiss && (
+                      <button
+                        type="button"
+                        onClick={t.onDismiss}
+                        className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-pm-text/50 hover:bg-pm-text/10"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </span>
+                ) : (
+                  <span className={`shrink-0 capitalize ${STATUS_CLASS[t.status]}`} title={t.error}>
+                    {STATUS_LABEL[t.status]}
+                  </span>
+                )}
               </div>
             )}
           />
