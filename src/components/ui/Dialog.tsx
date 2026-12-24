@@ -4,6 +4,7 @@ import { forwardRef, useCallback, useEffect, useId, useRef, type ReactNode } fro
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useTranslation } from "@/lib/i18n";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -43,6 +44,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
   { open, onOpenChange, title, description, size = "md", footer, children, className },
   ref
 ) {
+  const { t } = useTranslation();
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -155,7 +157,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
             </h2>
             <button
               type="button"
-              aria-label="Close dialog"
+              aria-label={t("common.close")}
               onClick={() => onOpenChange(false)}
               className="shrink-0 rounded p-1 text-pm-text/50 transition-colors hover:text-pm-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             >

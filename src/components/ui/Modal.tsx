@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 
 /**
  * Reusable Modal/Dialog primitive.
@@ -70,6 +71,7 @@ export function Modal({
   dismissible = true,
   className,
 }: ModalProps) {
+  const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -176,7 +178,7 @@ export function Modal({
           {dismissible && (
             <button
               type="button"
-              aria-label="Close dialog"
+              aria-label={t("dialog.close")}
               onClick={onClose}
               className="shrink-0 rounded p-1 text-pm-text/50 transition-colors hover:text-pm-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             >

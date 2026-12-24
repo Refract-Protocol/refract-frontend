@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useCountdown, DEFAULT_TICK_MS } from "@/hooks/useCountdown";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { formatDuration, formatFullDateTime } from "@/lib/format";
 
 interface LiveCountdownProps {
@@ -11,7 +12,11 @@ interface LiveCountdownProps {
   tickIntervalMs?: number;
   /** Shown instead of a negative countdown once the target has passed, e.g. "Unlocked". */
   expiredLabel?: string;
-  /** Opt in to polite screen-reader announcements on each tick; off by default to avoid constant interruption. */
+  /**
+   * @deprecated Kept for backwards compatibility. The countdown is never a
+   * live region; remaining time is exposed via a coarse `aria-label` that is
+   * readable on demand instead of announced on every tick.
+   */
   announce?: boolean;
   /** Fired exactly once when the countdown reaches zero. */
   onComplete?: () => void;
@@ -34,6 +39,7 @@ export function LiveCountdown({
   const { remainingMs, expired, hasElapsed } = useCountdown(target, tickIntervalMs);
   const full = formatFullDateTime(target);
   const firedRef = useRef(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     if (!hasElapsed || firedRef.current) return;
@@ -41,12 +47,21 @@ export function LiveCountdown({
     onComplete?.();
   }, [hasElapsed, onComplete]);
 
+  // Coarse, on-demand description: whole minutes remaining, so the label
+  // changes at most once a minute rather than on every tick.
+  const minutesRemaining = Math.max(0, Math.ceil(remainingMs / 60_000));
+  const coarseLabel = expired
+    ? expiredLabel
+    : `${minutesRemaining} ${minutesRemaining === 1 ? "minute" : "minutes"} remaining`;
+
   return (
     <time
       dateTime={new Date(target).toISOString()}
       title={full}
-      aria-live={announce ? "polite" : "off"}
+      aria-label={coarseLabel}
+      tabIndex={undefined}
       className={className}
+      data-reduced-motion={prefersReducedMotion ? "true" : undefined}
     >
       {expired ? expiredLabel : `${formatDuration(remainingMs)} remaining`}
       <span className="sr-only"> ({full})</span>
