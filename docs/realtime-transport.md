@@ -131,11 +131,11 @@ and **SSE** (`src/lib/realtime/transports/sse.ts`), selected through
 options; they close on the first error and delegate reconnect entirely to
 `RealtimeClient`.
 
-`src/lib/realtime/transports/longPoll.ts` still exists in the repository, but it
-is **not** part of the client entry and is not bundled or wired up by the app. Its
-`LongPollTransportOptions` (`backoffBaseMs`, `backoffMaxMs`) therefore do not
-apply to the shipped client; do not configure or rely on long-poll behavior.
-=======
+`src/lib/realtime/transports/longPoll.ts` still exists in the repository as a
+test/legacy implementation, but it is **not** part of the client entry and is not
+bundled or wired up by the app. Its `LongPollTransportOptions` (`backoffBaseMs`,
+`backoffMaxMs`) therefore do not apply to the shipped client; do not configure or
+rely on long-poll behavior.
 
 After 60 seconds on a fallback, its socket closes and reconnect tries the preferred
 endpoint. This runs automatically without user action but occupies the same socket
