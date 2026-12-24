@@ -81,13 +81,19 @@ placeholders to get started.
 
 ## Scripts
 
-| Command             | Purpose                    |
-| ------------------- | -------------------------- |
-| `npm run dev`       | Dev server with HMR        |
-| `npm run build`     | Production build           |
-| `npm start`         | Serve the production build |
-| `npm run lint`      | `next lint`                |
-| `npm run typecheck` | `tsc --noEmit`             |
+| Command                  | Purpose                              |
+| ------------------------ | ------------------------------------ |
+| `npm run dev`            | Dev server with HMR                  |
+| `npm run build`          | Production build                     |
+| `npm run start`          | Serve the production build           |
+| `npm run lint`           | `next lint`                          |
+| `npm run lint:fix`       | `next lint --fix`                    |
+| `npm run typecheck`      | `tsc --noEmit`                       |
+| `npm run test`           | Run unit tests once (vitest)         |
+| `npm run test:watch`     | Run unit tests in watch mode         |
+| `npm run test:coverage`  | Run unit tests with coverage report  |
+| `npm run storybook`      | Start Storybook on port 6006         |
+| `npm run mock:realtime`  | Start the deterministic mock realtime server |
 
 ## Monitoring
 
